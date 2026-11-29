@@ -13,6 +13,9 @@
       SUBSYSTEM=="usb", ATTRS{idVendor}=="4255", MODE="0666"
     '';
 
+    # SOM direct link: allow NetworkManager's shared-mode DHCP server
+    networking.firewall.interfaces."enp0s20f0u2u4".allowedUDPPorts = [ 67 ];
+
     # Stops accidental power button presses
     services.logind.settings.Login = {
       HandlePowerKey = "ignore";
