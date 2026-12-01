@@ -25,7 +25,8 @@
       system-cli
 
       environment
-      browser
+      firefox
+      brave-origin
       quickshell
 
       opencode

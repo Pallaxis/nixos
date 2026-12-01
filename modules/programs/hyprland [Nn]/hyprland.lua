@@ -47,7 +47,7 @@ end
 --
 
 Term = "foot"
-Browser = "firefox"
+Browser = "brave-origin"
 --
 -- Monitors
 --
@@ -266,7 +266,7 @@ hl.bind("CONTROL + ESCAPE", hl.dsp.exec_cmd("systemctl --user is-active quickshe
 -- hl.bind("CONTROL + ESCAPE", hl.dsp.exec_cmd("pkill waybar || waybar"), { description = "Toggle waybar" })
 hl.bind("SUPER + ALT + W", hl.dsp.exec_cmd("select-wp"), { description = "Wallpaper selection script" })
 hl.bind("SUPER + T", hl.dsp.exec_cmd(Term), { description = "Launch terminal" })
-hl.bind("SUPER + F", hl.dsp.exec_cmd(Browser), { description = "Launch browser" })
+hl.bind("SUPER + B", hl.dsp.exec_cmd(Browser), { description = "Launch browser" })
 hl.bind("SUPER + ESCAPE", hl.dsp.exec_cmd("setsid -f " .. Term .. " -e btop"), { description = "Launch btop" })
 hl.bind("SUPER + SHIFT + slash", hl.dsp.exec_cmd("setsid -f $term -T Keybindings -e $scr_path/keybindings"), { description = "Show keybinds" })
 hl.bind("SUPER + SPACE", hl.dsp.exec_cmd("pkill -x fuzzel || fuzzel"), { description = "Program launcher" })
