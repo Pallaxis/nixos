@@ -34,6 +34,13 @@
       serviceConfig.Type = "oneshot";
       serviceConfig.RemainAfterExit = true;
       script = ''
+        # tailscaled signals ready before it has a netmap; serve needs Running.
+        for _ in {1..30}; do
+          ${lib.getExe pkgs.tailscale} status --json 2>/dev/null | ${lib.getExe pkgs.jq} -e '.BackendState == "Running"' >/dev/null && break
+          sleep 1
+        done
+        ${lib.getExe pkgs.tailscale} status --json | ${lib.getExe pkgs.jq} -e '.BackendState == "Running"' >/dev/null
+
         ${lib.getExe pkgs.tailscale} serve reset || true
 
         ${lib.getExe pkgs.tailscale} serve --bg --service=svc:jellyfin --https=443 http://localhost:8096
