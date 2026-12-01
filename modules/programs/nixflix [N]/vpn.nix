@@ -3,7 +3,7 @@
     nixflix.vpn = {
       enable = true;
       wgConfFile = config.sops.secrets."wireguard/conf".path;
-      accessibleFrom = ["192.168.68.0/22"];
+      allowedIngress = ["192.168.68.0/22"];
     };
   };
 }
