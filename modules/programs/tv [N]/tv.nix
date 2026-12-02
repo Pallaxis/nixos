@@ -38,7 +38,14 @@
     # something to do with the desktop portal
     xdg.portal.configPackages = [pkgs.kdePackages.plasma-bigscreen];
 
-    # some sort of fix for kdeconnect
+    # Bigscreen needs KDE Connect's QML modules on its import path. Add them
+    # to the session environment instead of overriding the package, so the
+    # cached plasma-bigscreen build can be used.
+    environment.sessionVariables.QML2_IMPORT_PATH = [
+      "${pkgs.kdePackages.kdeconnect-kde}/lib/qt-6/qml"
+    ];
+
+    # vacuum-tube: enable VAAPI. This is a cheap repack, not a compile.
     nixpkgs.overlays = [
       (final: prev: {
         vacuum-tube = prev.vacuum-tube.overrideAttrs (old: {
@@ -48,17 +55,6 @@
               --add-flags "--ignore-gpu-blocklist --disable-gpu-driver-bug-workarounds --enable-zero-copy --enable-features=VaapiIgnoreDriverChecks"
           '';
         });
-        kdePackages =
-          prev.kdePackages
-          // {
-            plasma-bigscreen = prev.kdePackages.plasma-bigscreen.overrideAttrs (old: {
-              buildInputs = (old.buildInputs or []) ++ [prev.kdePackages.kdeconnect-kde];
-              preFixup = ''
-                wrapQtApp $out/bin/plasma-bigscreen-wayland \
-                  --prefix QML2_IMPORT_PATH : "${prev.kdePackages.kdeconnect-kde}/lib/qt-6/qml"
-              '';
-            });
-          };
       })
     ];
 
