@@ -15,8 +15,9 @@
       };
       gamescope = {
         enable = true;
-        # FIXME: https://github.com/nixos/nixpkgs/issues/523200
-        capSysNice = false;
+        # NixOS/nixpkgs#523200 (setuid bubblewrap) is fixed upstream, so the
+        # capability can be enabled again.
+        capSysNice = true;
       };
     };
 
