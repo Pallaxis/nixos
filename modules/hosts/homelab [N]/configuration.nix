@@ -5,6 +5,7 @@
       ssh
       nixflix
       blocky
+      bluetooth
 
       tv
     ];
