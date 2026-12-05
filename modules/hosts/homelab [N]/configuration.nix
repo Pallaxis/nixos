@@ -7,10 +7,14 @@
       blocky
 
       tv
+      bluetooth
+      gaming
     ];
     networking.hostName = "homelab";
 
     security.sudo.wheelNeedsPassword = false;
+
+    hardware.xpadneo.enable = true;
 
     hardware.graphics = {
       enable = true;
