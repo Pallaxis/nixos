@@ -16,7 +16,7 @@ in {
 
     users.users."${username}" = {
       isNormalUser = true;
-      extraGroups = ["wheel" "networkmanager" "dialout" "libvirtd" "wireshark"];
+      extraGroups = ["wheel" "networkmanager" "dialout" "libvirtd" "wireshark" "input"];
       home = "/home/${username}";
       initialPassword = "changeme";
       shell = pkgs.zsh;
