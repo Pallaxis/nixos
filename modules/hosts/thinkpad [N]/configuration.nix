@@ -14,7 +14,7 @@
     '';
 
     # SOM direct link: allow NetworkManager's shared-mode DHCP server
-    networking.firewall.interfaces."enp0s20f0u2u4".allowedUDPPorts = [ 67 ];
+    networking.firewall.interfaces."enp0s20f0u3".allowedUDPPorts = [67];
 
     # Stops accidental power button presses
     services.logind.settings.Login = {

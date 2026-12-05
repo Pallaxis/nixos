@@ -21,7 +21,13 @@ in {
   in {
     programs.tmux = {
       plugins = with pkgs; [
-        smart-splits-tmux
+        {
+          plugin = smart-splits-tmux;
+          # Must be set before the plugin's run-shell runs (Home Manager emits
+          # plugin extraConfig just before it), otherwise the wrapping
+          # bindings are already installed. Any non-empty value disables wrap.
+          extraConfig = "set -g @smart-splits_no_wrap '1'";
+        }
         tmuxPlugins.yank
       ];
       extraConfig = ''
@@ -57,16 +63,16 @@ in {
         # Rofi to create or switch to session
         bind C-n run-shell "~/.config/tmux/scripts/new-session.sh"
 
-        # Vim keybindings
-        bind h select-pane -L
-        bind j select-pane -D
-        bind k select-pane -U
-        bind l select-pane -R
+        # Vim keybindings (stop at pane edges instead of wrapping)
+        bind h if -F '#{?pane_at_left,0,1}' 'select-pane -L'
+        bind j if -F '#{?pane_at_bottom,0,1}' 'select-pane -D'
+        bind k if -F '#{?pane_at_top,0,1}' 'select-pane -U'
+        bind l if -F '#{?pane_at_right,0,1}' 'select-pane -R'
         # Binds for arrow key layer
-        bind Left select-pane -L
-        bind Down select-pane -D
-        bind Up select-pane -U
-        bind Right select-pane -R
+        bind Left if -F '#{?pane_at_left,0,1}' 'select-pane -L'
+        bind Down if -F '#{?pane_at_bottom,0,1}' 'select-pane -D'
+        bind Up if -F '#{?pane_at_top,0,1}' 'select-pane -U'
+        bind Right if -F '#{?pane_at_right,0,1}' 'select-pane -R'
         # 1 indexed session list
         bind s choose-tree -ZsK '#{?#{e|<:#{line},9},#{e|+:1,#{line}},#{?#{e|<:#{line},35},M-#{a:#{e|+:97,#{e|-:#{line},9}}},}}'
 
