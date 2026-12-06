@@ -5,8 +5,8 @@ in {
     programs.git = {
       enable = true;
       settings = {
-        user.name = "Pallaxis";
-        user.email = "sam_e3u@hotmail.com";
+        user.name = "Henry Paradise";
+        user.email = "henryparadise@outlook.co.nz";
 
         diff.tool = "nvimdiff";
 
