@@ -103,7 +103,7 @@ hl.on("monitor.removed", function()
 end)
 
 -- keeping so i know how to peel apart a lua key value pair (im stupid)
-hl.bind("SUPER + N", function()
+hl.bind("SUPER + SHIFT + N", function()
   apply_workspace_layout(config)
   -- Define your Lua function output
   -- local output = ""
@@ -270,6 +270,7 @@ hl.bind("SUPER + B", hl.dsp.exec_cmd(Browser), { description = "Launch browser" 
 hl.bind("SUPER + ESCAPE", hl.dsp.exec_cmd("setsid -f " .. Term .. " -e btop"), { description = "Launch btop" })
 hl.bind("SUPER + SHIFT + slash", hl.dsp.exec_cmd("setsid -f $term -T Keybindings -e $scr_path/keybindings"), { description = "Show keybinds" })
 hl.bind("SUPER + SPACE", hl.dsp.exec_cmd("pkill -x fuzzel || fuzzel"), { description = "Program launcher" })
+hl.bind("SUPER + N", hl.dsp.exec_cmd("notes"), { description = "Open or create a note" })
 hl.bind("SUPER + backspace", hl.dsp.exec_cmd("logout-menu"), { description = "Logout menu" })
 hl.bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), { description = "Toggle audio mute" })
 hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1.4 @DEFAULT_AUDIO_SINK@ 5%-"), { repeating = true, description = "Lower volume" })
