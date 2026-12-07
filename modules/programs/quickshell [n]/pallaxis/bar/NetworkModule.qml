@@ -6,5 +6,7 @@ Text {
   }
   color: globalTheme.textColour
   font.family: globalTheme.fontName
-  text: " " + Network.rxMbps + "Mbps " + " " + Network.txMbps + "Mbps"
+  text: Number.isFinite(Network.rxMbps)
+    ? " " + Network.rxMbps.toFixed(2) + "Mbps  " + Network.txMbps.toFixed(2) + "Mbps"
+    : " —  —"
 }

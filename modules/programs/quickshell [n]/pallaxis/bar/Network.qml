@@ -6,71 +6,68 @@ import Quickshell.Io
 
 Singleton {
   id: root
-  property int rxMbps: 0
-  property int txMbps: 0
-  property int lastRxBytes: 0
-  property int lastTxBytes: 0
-  property string device: ""
+  property real rxMbps: NaN
+  property real txMbps: NaN
+  property real lastSampleTime: NaN
+  property var lastCounters: ({})
+
+  function updateRates(sample: string): void {
+    const lines = sample.trim().split("\n");
+    const sampleTime = lines[0] ? Number(lines[0]) : NaN;
+    const elapsed = sampleTime - root.lastSampleTime;
+    const counters = {};
+    let rxBytes = 0;
+    let txBytes = 0;
+    let hasRate = false;
+
+    for (const line of lines.slice(1)) {
+      const [index, rx, tx] = line.split(" ").map(Number);
+      if (!Number.isInteger(index) || !Number.isSafeInteger(rx) || !Number.isSafeInteger(tx))
+        continue;
+
+      counters[index] = { rx, tx };
+      const previous = root.lastCounters[index];
+      if (!previous || rx < previous.rx || tx < previous.tx)
+        continue;
+
+      rxBytes += rx - previous.rx;
+      txBytes += tx - previous.tx;
+      hasRate = true;
+    }
+
+    const scale = hasRate && elapsed > 0 ? 8 / (elapsed * 1000000) : NaN;
+    root.rxMbps = rxBytes * scale;
+    root.txMbps = txBytes * scale;
+    root.lastCounters = counters;
+    root.lastSampleTime = sampleTime;
+  }
 
   Process {
-    id: currentAdapter
-    command: ["sh", "-c", "nmcli -f DEVICE con show --active | awk 'NR==2 {print $1}'"]
+    id: sampler
+    // Count bytes at the physical link so bridges and VPNs do not double-count them.
+    command: ["sh", "-c", `
+      read -r uptime idle </proc/uptime || exit 1
+      printf '%s\\n' "$uptime"
+      for link in /sys/class/net/*; do
+        [ -e "$link/device" ] || continue
+        read -r carrier 2>/dev/null <"$link/carrier" && [ "$carrier" = 1 ] || continue
+        read -r index 2>/dev/null <"$link/ifindex" || continue
+        read -r rx 2>/dev/null <"$link/statistics/rx_bytes" || continue
+        read -r tx 2>/dev/null <"$link/statistics/tx_bytes" || continue
+        printf '%s %s %s\\n' "$index" "$rx" "$tx"
+      done
+    `]
+
     stdout: StdioCollector {
-      onStreamFinished: {
-        const output = text.trim();
-        if (!output) {
-          return;
-        }
-        root.device = output;
-      }
-    }
-    Component.onCompleted: {
-      running = true;
+      onStreamFinished: root.updateRates(text)
     }
   }
 
-  Process {
-    id: rxProc
-    command: ["sh", "-c", "cat /sys/class/net/" + root.device + "/statistics/rx_bytes"]
-
-    stdout: SplitParser {
-      onRead: data => {
-        if (!data)
-          return;
-        if (root.lastRxBytes > 0) {
-          let diff = data - root.lastRxBytes;
-          root.rxMbps = (diff * 8) / 1000000;
-        }
-        root.lastRxBytes = data;
-      }
-    }
-    Component.onCompleted: running = true
-  }
-  Process {
-    id: txProc
-    command: ["sh", "-c", "cat /sys/class/net/" + root.device + "/statistics/tx_bytes"]
-
-    stdout: SplitParser {
-      onRead: data => {
-        if (!data)
-          return;
-        if (root.lastTxBytes > 0) {
-          let diff = data - root.lastTxBytes;
-          root.txMbps = (diff * 8) / 1000000;
-        }
-        root.lastTxBytes = data;
-      }
-    }
-    Component.onCompleted: running = true
-  }
   Timer {
     interval: 1000
     running: true
     repeat: true
-    onTriggered: {
-      rxProc.running = true;
-      txProc.running = true;
-      currentAdapter.running = true;
-    }
+    triggeredOnStart: true
+    onTriggered: sampler.running = true
   }
 }
