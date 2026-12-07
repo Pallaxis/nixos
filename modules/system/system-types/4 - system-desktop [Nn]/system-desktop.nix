@@ -30,6 +30,7 @@
       quickshell
 
       opencode
+      codex
     ];
   };
 }
