@@ -12,7 +12,7 @@ RowLayout {
   }
 
   Repeater {
-    model: Hyprland.workspaces
+    model: Hyprland.workspaces.values.filter(workspace => workspace.name !== "special:special")
 
     delegate: Rectangle {
       id: button
@@ -46,8 +46,7 @@ RowLayout {
             "2": " term",
             "5": " slack",
             "9": " pass",
-            "10": " email",
-            "-99": " special"
+            "10": " email"
           };
           return mapping[button.modelData.id] || " any";
         }
