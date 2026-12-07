@@ -6,7 +6,14 @@
   }: let
     notes = pkgs.writeShellApplication {
       name = "notes";
-      runtimeInputs = [pkgs.coreutils pkgs.findutils config.programs.foot.package pkgs.fuzzel config.programs.neovim.finalPackage];
+      runtimeInputs = [
+        pkgs.coreutils
+        pkgs.findutils
+        pkgs.fuzzel
+        config.programs.foot.package
+        config.programs.neovim.finalPackage
+        config.wayland.windowManager.hyprland.package
+      ];
       text = ''
         notes_dir="$HOME/docs/notes"
         mkdir -p -- "$notes_dir"
@@ -35,6 +42,16 @@
           selection+=.md
         fi
 
+        hyprctl -q eval '
+          local active = hl.get_active_special_workspace()
+          local scratchpad = hl.get_workspace("special")
+          if not active or not scratchpad or active.name ~= scratchpad.name then
+            hl.dispatch(hl.dsp.workspace.toggle_special({ "special" }))
+          end
+        '
+
+        # Drop the workspace token inherited from the picker launch.
+        unset HL_INITIAL_WORKSPACE_TOKEN
         exec foot nvim -- "$notes_dir/$selection"
       '';
     };
