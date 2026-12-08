@@ -6,6 +6,7 @@
 
       hyprland
       gaming
+      xbox-controller
       brightness
     ];
     networking.hostName = "night";

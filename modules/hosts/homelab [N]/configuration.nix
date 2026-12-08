@@ -8,17 +8,14 @@
       nixflix-library
       nixflix-downloaders
       blocky
-      bluetooth
+      xbox-controller
 
       tv
-      bluetooth
       gaming
     ];
     networking.hostName = "homelab";
 
     security.sudo.wheelNeedsPassword = false;
-
-    hardware.xpadneo.enable = true;
 
     # xpadneo udev rules for proper input device access (fixes systemd 258+ input issues)
     services.udev.packages = [
