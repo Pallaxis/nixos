@@ -25,7 +25,6 @@
       environment
       firefox
       brave-origin
-      quickshell
 
       opencode
       codex

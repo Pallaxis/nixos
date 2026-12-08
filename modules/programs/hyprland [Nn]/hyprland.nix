@@ -65,9 +65,5 @@
       systemd.enable = true;
       systemd.target = "hyprland-session.target";
     };
-    programs.waybar = {
-      systemd.enable = true;
-      systemd.targets = ["hyprland-session.target"];
-    };
   };
 }

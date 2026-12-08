@@ -1,7 +1,5 @@
-let
-  username = "henry";
-in {
-  flake.modules.homeManager."${username}" = {pkgs, ...}: let
+{inputs, ...}: {
+  flake.modules.homeManager.hyprland-waybar = {pkgs, ...}: let
     mkScript = name: deps:
       pkgs.writeShellScriptBin name ''
         export PATH=${pkgs.lib.makeBinPath deps}:$PATH
@@ -12,7 +10,10 @@ in {
     notifications = mkScript "notifications" [pkgs.gnused pkgs.dunst pkgs.jq];
     kernelModuleCheck = mkScript "kernel-module-check" [];
   in {
+    imports = [inputs.self.modules.homeManager.waybar];
     programs.waybar = {
+      systemd.enable = true;
+      systemd.targets = ["hyprland-session.target"];
       settings = {
         main = {
           "style" = {
