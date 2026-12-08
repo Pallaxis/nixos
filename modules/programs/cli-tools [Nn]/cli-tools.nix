@@ -9,26 +9,19 @@
       gdu
       git
       glib
-      grimblast
       imagemagick
-      imv
       jq
       ldns
-      libsForQt5.qt5ct
       man-pages
-      mpv
       nethogs
       nmap
       nodejs
       parallel
-      pavucontrol
       python3
-      quickshell
       tcpdump
       unrar
       unzip
       usbutils
-      wl-clipboard
       zip
     ];
   };

@@ -28,7 +28,7 @@ in {
 
   flake.modules.homeManager."${username}" = {
     imports = with inputs.self.modules.homeManager; [
-      system-desktop
+      system-cli
       catppuccin
       tmux
       sops

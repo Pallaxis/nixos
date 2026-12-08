@@ -17,10 +17,6 @@
 
       mimeApps.enable = true;
       mimeApps.defaultApplications = {
-        "x-scheme-handler/http" = "brave-origin.desktop";
-        "x-scheme-handler/https" = "brave-origin.desktop";
-        "application/pdf" = "brave-origin.desktop";
-
         "video/mp4" = "mpv.desktop";
         "video/x-msvideo" = "mpv.desktop";
         "video/x-matroska" = "mpv.desktop";

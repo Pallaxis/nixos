@@ -22,8 +22,6 @@
 
   flake.modules.homeManager.system-desktop = {
     imports = with inputs.self.modules.homeManager; [
-      system-cli
-
       environment
       firefox
       brave-origin

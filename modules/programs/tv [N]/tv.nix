@@ -61,6 +61,8 @@
     # unrelated to bigscreen
     environment.systemPackages = with pkgs; [
       vacuum-tube
+      imv
+      mpv
     ];
   };
 }
