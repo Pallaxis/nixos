@@ -5,6 +5,7 @@
       nvidia
 
       hyprland
+      hyprland-autologin
     ];
     networking.hostName = "zombie";
 

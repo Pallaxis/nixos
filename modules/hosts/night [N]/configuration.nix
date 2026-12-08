@@ -5,6 +5,7 @@
       nvidia
 
       hyprland
+      hyprland-autologin
       gaming
       xbox-controller
       brightness

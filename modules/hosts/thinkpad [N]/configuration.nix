@@ -4,6 +4,7 @@
       system-desktop
 
       hyprland
+      hyprland-autologin
       work-packages
     ];
     networking.hostName = "thinkpad";
