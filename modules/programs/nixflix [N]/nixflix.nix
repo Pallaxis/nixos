@@ -4,28 +4,20 @@
     lib,
     ...
   }: {
-    imports = [
-      inputs.nixflix.nixosModules.default
-    ];
+    imports = [inputs.nixflix.nixosModules.default];
 
-    services.homepage-dashboard = {
-      # enable = true;
+    options.nixflixDeployment.secretsFile = lib.mkOption {
+      type = lib.types.path;
+      description = "SOPS file for the selected Nixflix features.";
     };
 
-    nixflix = {
-      enable = false; # FIXME: radarr blocking rebuilds
-      mediaUsers = lib.attrNames (lib.filterAttrs (_: u: u.isNormalUser) config.users.users);
-
+    config.nixflix = {
+      mediaUsers = lib.attrNames (lib.filterAttrs (_: user: user.isNormalUser) config.users.users);
+      postgres.enable = true;
       theme = {
         enable = true;
         name = "overseerr";
       };
-      postgres.enable = true;
-
-      # nginx = {
-      #   enable = true;
-      #   addHostsEntries = true;
-      # };
     };
   };
 }

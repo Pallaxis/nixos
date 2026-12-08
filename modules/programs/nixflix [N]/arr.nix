@@ -1,7 +1,18 @@
 {
-  flake.modules.nixos.nixflix = {config, ...}: let
+  flake.modules.nixos.nixflix-library = {config, lib, ...}: let
     admin = "henry";
-  in {
+  in lib.mkIf config.nixflix.enable {
+    sops.secrets = lib.genAttrs [
+      "sonarr/api_key"
+      "sonarr/password"
+      "radarr/api_key"
+      "radarr/password"
+      "lidarr/api_key"
+      "lidarr/password"
+      "prowlarr/api_key"
+      "prowlarr/password"
+    ] (_: {sopsFile = config.nixflixDeployment.secretsFile;});
+
     nixflix = {
       sonarr = {
         enable = true;

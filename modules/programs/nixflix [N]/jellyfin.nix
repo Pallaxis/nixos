@@ -1,7 +1,13 @@
 {
-  flake.modules.nixos.nixflix = {config, ...}: let
+  flake.modules.nixos.nixflix-playback = {config, lib, ...}: let
     admin = "henry";
-  in {
+  in lib.mkIf config.nixflix.enable {
+    sops.secrets = lib.genAttrs [
+      "jellyfin/api_key"
+      "jellyfin/password"
+      "seerr/api_key"
+    ] (_: {sopsFile = config.nixflixDeployment.secretsFile;});
+
     nixflix = {
       jellyfin = {
         enable = true;
@@ -27,7 +33,6 @@
       seerr = {
         enable = true;
         apiKey._secret = config.sops.secrets."seerr/api_key".path;
-        jellyfin.externalHostname = "https://jellyfin.panthera-court.ts.net";
       };
     };
   };

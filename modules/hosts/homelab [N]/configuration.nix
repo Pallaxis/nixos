@@ -4,6 +4,9 @@
       system-cli
       ssh
       nixflix
+      nixflix-playback
+      nixflix-library
+      nixflix-downloaders
       blocky
       bluetooth
 

@@ -1,7 +1,12 @@
 {
-  flake.modules.nixos.nixflix = {config, ...}: let
+  flake.modules.nixos.nixflix-downloaders = {config, lib, ...}: let
     admin = "henry";
-  in {
+  in lib.mkIf config.nixflix.enable {
+    sops.secrets = lib.genAttrs [
+      "qbittorrent/password"
+      "qbittorrent/password_hash"
+    ] (_: {sopsFile = config.nixflixDeployment.secretsFile;});
+
     nixflix = {
       torrentClients.qbittorrent = {
         enable = true;
