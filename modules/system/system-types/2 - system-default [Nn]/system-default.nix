@@ -47,7 +47,6 @@
         system-minimal
         xdg
         sops
-        restic
         tmux
         # secrets
       ]

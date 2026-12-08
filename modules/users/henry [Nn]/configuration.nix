@@ -31,7 +31,7 @@ in {
       system-cli
       catppuccin
       tmux
-      sops
+      restic
     ];
   };
 }
