@@ -2,6 +2,7 @@
   flake.modules.nixos.thinkpad = {
     imports = with inputs.self.modules.nixos; [
       system-desktop
+      bluetooth
 
       hyprland
       hyprland-autologin
