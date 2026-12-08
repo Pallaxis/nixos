@@ -1,5 +1,7 @@
-{
+{inputs, ...}: {
   flake.modules.nixos.homelab = {
-    programs.moonlight-qt.enable = true;
+    imports = with inputs.self.modules.nixos; [
+      moonlight
+    ];
   };
 }

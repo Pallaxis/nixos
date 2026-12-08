@@ -47,14 +47,5 @@
       ];
     };
     environment.systemPackages = with pkgs; [libva-utils];
-
-    # Sunshine game stream host
-    services.sunshine = {
-      enable = true;
-      capSysAdmin = true;
-      openFirewall = true;
-      package = pkgs.sunshine;
-      settings.capture = "wlr";
-    };
   };
 }
