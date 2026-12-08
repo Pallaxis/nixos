@@ -29,7 +29,6 @@ in {
         nvim-lspconfig
         nvim-web-devicons
         render-markdown-nvim
-        smart-splits-nvim
         snacks-nvim
         vim-fugitive
         which-key-nvim
