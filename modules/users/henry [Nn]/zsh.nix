@@ -81,6 +81,7 @@ in {
           # Completion
           #
           zstyle ':completion:*:git-checkout:*' sort false
+          zstyle ':completion:*:git-show:*' sort false
           zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}'
           zstyle ':completion:*' list-colors "''${(s.:.)LS_COLORS}"
           # Disable prompt and use menu selection
