@@ -11,6 +11,8 @@
       glib
       imagemagick
       jq
+      # Polkit loads the Quick Unlock action from the system profile.
+      keepassxc
       ldns
       man-pages
       nethogs
@@ -31,7 +33,6 @@
       cowsay
       fastfetch
       fortune
-      keepassxc
       lolcat
       nerd-fonts.jetbrains-mono
     ];
