@@ -251,7 +251,8 @@ in {
 
         # Git
         gst = "git status";
-        gl = "git log --oneline --decorate --graph --all ${pretty}";
+        gl = "git log --oneline --decorate --graph ${pretty}";
+        gla = "git log --oneline --decorate --graph --all ${pretty}";
         ga = "git add";
         gd = "git diff";
         gc = "git commit --verbose";
