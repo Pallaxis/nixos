@@ -14,34 +14,6 @@ local function get_hostname()
   return result:gsub("%s+$", "")
 end
 
-local function apply_workspace_layout(active_config)
-  local active_monitors = hl.get_monitors()
-  local target_secondary = active_config.secondary.output
-  local target_primary = active_config.primary.output
-  local target_description = target_secondary:gsub("^desc:", "")
-
-  local is_secondary_connected = false
-  for _, mon in ipairs(active_monitors) do
-    if mon.description == target_description then
-      is_secondary_connected = true
-      break
-    end
-  end
-
-  if is_secondary_connected then
-    for ws = 1, 5 do
-      hl.workspace_rule({ workspace = tostring(ws), monitor = target_secondary, persistent = true })
-    end
-    for ws = 6, 10 do
-      hl.workspace_rule({ workspace = tostring(ws), monitor = target_primary, persistent = true })
-    end
-  else
-    for ws = 1, 10 do
-      hl.workspace_rule({ workspace = tostring(ws), monitor = target_primary, persistent = true })
-    end
-  end
-end
-
 --
 -- Vars
 --
@@ -54,10 +26,6 @@ Browser = "brave-origin"
 
 Hostname = get_hostname()
 local monitor_configs = {
-  default = {
-    primary = { output = "", mode = "preferred", position = "auto", scale = "auto" },
-    secondary = { output = "", mode = "preferred", position = "auto", scale = "auto" },
-  },
   thinkpad = {
     primary = { output = "eDP-1", mode = "1920x1080@60", position = "0x0", scale = "1.25" },
     secondary = { output = "desc:Dell Inc. DELL U2715H 6VY7R735038S", mode = "2560x1440@60", position = "auto-center-up", scale = "1.25" },
@@ -67,58 +35,72 @@ local monitor_configs = {
     secondary = { output = "desc:Samsung Electric Company LC32G7xT H4ZR900653", mode = "2560x1440@144", position = "0x0", scale = "1" },
   },
 }
-local config = monitor_configs[Hostname] or monitor_configs["default"]
-
--- dynamically sets attached monitors to the default section for apply_workspace_layout
-if config == monitor_configs["default"] then
-  hl.notification.create({
-    text = "Monitor config doesn't exist for " .. Hostname,
-    timeout = 5000,
-    icon = 0,
-  })
-  local current_monitors = hl.get_monitors()
-  local connected = {}
-  for id, name in pairs(current_monitors) do
-    table.insert(connected, name.name)
-  end
-
-  config.primary.output = connected[1] or ""
-  config.secondary.output = connected[2] or ""
-end
+local monitor_config = monitor_configs[Hostname]
 
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" })
-hl.monitor(config.primary)
-hl.monitor(config.secondary)
+if monitor_config then
+  hl.monitor(monitor_config.primary)
+  hl.monitor(monitor_config.secondary)
+end
 
 --
 -- Workspace rules
 --
 
-apply_workspace_layout(config)
-hl.on("monitor.added", function()
-  apply_workspace_layout(config)
-end)
-hl.on("monitor.removed", function()
-  apply_workspace_layout(config)
-end)
+local function find_monitor(monitors, output)
+  local description = output:match("^desc:(.+)$")
+  for _, monitor in ipairs(monitors) do
+    if monitor.name == output or (description and monitor.description == description) then
+      return monitor.name
+    end
+  end
+end
 
--- keeping so i know how to peel apart a lua key value pair (im stupid)
-hl.bind("SUPER + SHIFT + N", function()
-  apply_workspace_layout(config)
-  -- Define your Lua function output
-  -- local output = ""
-  -- local my_output = hl.get_monitors()
-  -- for id, name in pairs(my_output) do
-  --   output = output .. tostring(id) .. ": " .. tostring(name) .. "\n"
-  -- end
-  --
-  -- -- Send it as an on-screen notification
-  -- hl.notification.create({
-  --   text = output,
-  --   duration = 8000, -- Duration in milliseconds
-  --   icon = 0,
-  -- })
-end)
+local function apply_workspace_layout()
+  local monitors = hl.get_monitors()
+  if #monitors == 0 then
+    return
+  end
+
+  -- Use connector order for displays without an explicit role.
+  table.sort(monitors, function(a, b)
+    return a.name < b.name
+  end)
+
+  local primary, secondary
+  if monitor_config then
+    primary = find_monitor(monitors, monitor_config.primary.output)
+    secondary = find_monitor(monitors, monitor_config.secondary.output)
+  end
+  if not primary then
+    local fallback = monitors[1]
+    if #monitors > 1 and fallback.name == secondary then
+      fallback = monitors[2]
+    end
+    primary = fallback.name
+  end
+  if not secondary then
+    for _, monitor in ipairs(monitors) do
+      if monitor.name ~= primary then
+        secondary = monitor.name
+        break
+      end
+    end
+  end
+
+  for ws = 1, 10 do
+    hl.workspace_rule({
+      workspace = tostring(ws),
+      monitor = (ws <= 5 and secondary) or primary,
+      persistent = true,
+    })
+  end
+end
+
+apply_workspace_layout()
+hl.on("monitor.added", apply_workspace_layout)
+hl.on("monitor.removed", apply_workspace_layout)
+hl.bind("SUPER + SHIFT + N", apply_workspace_layout, { description = "Reapply workspace layout" })
 
 --
 -- Devices
