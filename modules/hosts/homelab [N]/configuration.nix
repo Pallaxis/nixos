@@ -10,6 +10,7 @@
       blocky
       xbox-controller
 
+      moonlight
       tv
       gaming
     ];

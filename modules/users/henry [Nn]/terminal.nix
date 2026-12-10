@@ -1,7 +1,5 @@
-let
-  username = "henry";
-in {
-  flake.modules.homeManager."${username}" = {pkgs, ...}: {
+{
+  flake.modules.homeManager.henry = {pkgs, ...}: {
     programs.foot = {
       enable = true;
       settings = {

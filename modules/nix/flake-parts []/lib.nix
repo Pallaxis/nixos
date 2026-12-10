@@ -20,15 +20,6 @@
       };
     };
 
-    mkDarwin = system: name: {
-      ${name} = inputs.nix-darwin.lib.darwinSystem {
-        modules = [
-          inputs.self.modules.darwin.${name}
-          {nixpkgs.hostPlatform = lib.mkDefault system;}
-        ];
-      };
-    };
-
     mkHomeManager = system: name: {
       ${name} = inputs.home-manager.lib.homeManagerConfiguration {
         pkgs = inputs.nixpkgs.legacyPackages.${system};

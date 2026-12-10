@@ -1,7 +1,5 @@
-let
-  username = "henry";
-in {
-  flake.modules.homeManager."${username}" = {
+{
+  flake.modules.homeManager.henry = {
     programs.git = {
       enable = true;
       settings = {

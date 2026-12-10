@@ -1,7 +1,5 @@
-let
-  username = "henry";
-in {
-  flake.modules.homeManager."${username}" = {
+{
+  flake.modules.homeManager.henry = {
     lib,
     pkgs,
     ...
@@ -16,7 +14,6 @@ in {
         set -g mouse on
         set -g exit-empty off
         set -g base-index 1
-        set -g pane-base-index 1
         set-window-option -g pane-base-index 1
         set-option -g renumber-windows on
         set -g set-clipboard on
@@ -59,8 +56,6 @@ in {
         # Tmux select text binds
         bind -T copy-mode-vi v send-keys -X begin-selection
         bind -T copy-mode-vi C-v send-keys -X rectangle-toggle \; send-keys -X begin-selection
-        bind -T copy-mode-vi y send-keys -X copy-selection-and-cancel
-        #bind -T copy-mode-vi y send -X copy-pipe "wl-copy" \; display-message "Copied"
         bind -T copy-mode-vi Enter send -X copy-selection
         bind -T copy-mode-vi y send -X copy-selection \; display-message "Copied"
         bind -T copy-mode-vi MouseDragEnd1Pane send-keys -X copy-selection-no-clear

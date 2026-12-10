@@ -1,7 +1,5 @@
-let
-  username = "henry";
-in {
-  flake.modules.homeManager."${username}" = {config, ...}: {
+{
+  flake.modules.homeManager.henry = {config, ...}: {
     programs.firefox = {
       policies = {
         # OfferToSaveLogins = false;

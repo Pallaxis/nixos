@@ -1,8 +1,4 @@
 {inputs, ...}: {
-  # my.waybar.enable = false;
-  # my.quickshell.enable = true;
-  # my.desktop.enable = true;
-
   flake.modules.nixos.hyprland = {
     pkgs,
     config,
@@ -35,6 +31,12 @@
   };
 
   flake.modules.homeManager.hyprland = {pkgs, ...}: {
+    imports = with inputs.self.modules.homeManager; [
+      notes
+      quickshell
+      screenshot-tool
+    ];
+
     home = {
       # file.".config/hypr/scripts".source = ./scripts;
       pointerCursor = {

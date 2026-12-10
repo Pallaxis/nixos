@@ -1,7 +1,5 @@
-{inputs, ...}: let
-  username = "henry";
-in {
-  flake.modules.homeManager."${username}" = {
+{inputs, ...}: {
+  flake.modules.homeManager.henry = {
     config,
     lib,
     osConfig,

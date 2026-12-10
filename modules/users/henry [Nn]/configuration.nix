@@ -24,7 +24,6 @@ in {
     imports = with inputs.self.modules.homeManager; [
       system-cli
       catppuccin
-      tmux
       restic
     ];
   };

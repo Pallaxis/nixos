@@ -1,7 +1,5 @@
-{inputs, ...}: let
-  username = "henry";
-in {
-  flake.modules.homeManager."${username}" = {pkgs, ...}: {
+{inputs, ...}: {
+  flake.modules.homeManager.henry = {pkgs, ...}: {
     imports = [
       inputs.nix-index-database.homeModules.default
     ];
