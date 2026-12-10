@@ -35,7 +35,6 @@
   };
 
   flake.modules.homeManager.hyprland = {pkgs, ...}: {
-    # my.home.services.handleMonitorConnect.enable = false; # TODO: unneeded systemd service, could keep as an example
     home = {
       # file.".config/hypr/scripts".source = ./scripts;
       pointerCursor = {

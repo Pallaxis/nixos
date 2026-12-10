@@ -124,32 +124,6 @@
       };
     };
 
-    # TODO: move this somewhere I can reuse it for other services
-    systemd.user.services."important-unit-failed@" = {
-      Unit = {
-        Description = "Notify about failed systemd user unit";
-      };
-
-      Service = {
-        Type = "oneshot";
-
-        Environment = [
-          "FAILED_UNIT=%i"
-        ];
-
-        ExecStart = pkgs.writeShellScript "important-unit-failed" ''
-          set -eu
-
-          unit="%i"
-
-          ${pkgs.hyprland}/bin/hyprctl notify \
-            3 \
-            60000 \
-            "rgb(ff0000)" \
-            "fontsize:30 IMPORTANT: $FAILED_UNIT failed"
-        '';
-      };
-    };
     # TODO: setup a rest server for faster transfers & over https
     # https://github.com/restic/rest-server
 
