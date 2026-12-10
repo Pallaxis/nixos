@@ -1,6 +1,10 @@
 local host = vim.uv.os_gethostname()
 local home = vim.uv.os_homedir()
-local user = vim.uv.os_getenv("USER")
+local host_config = string.format(
+  "(builtins.getFlake %s).nixosConfigurations.%s",
+  vim.json.encode(home .. "/.nixos"),
+  vim.json.encode(host)
+)
 local servers = { "nixd", "basedpyright", "yaml-language-server", "hyprls", "shellcheck", "qmlls", "lua_ls" }
 for _, server in ipairs(servers) do
   vim.lsp.enable(server)
@@ -10,18 +14,17 @@ vim.lsp.config("nixd", {
   settings = {
     nixd = {
       nixpkgs = {
-        expr = string.format('(builtins.getFlake "%s/.nixos").inputs.nixpkgs.outPath', home),
+        expr = host_config .. ".pkgs",
       },
       formatting = {
-        command = { "nixfmt" },
+        command = { "alejandra" },
       },
       options = {
         nixos = {
-          -- TODO: hardcoded paths should be more dynamic based on current system
-          expr = string.format('(builtins.getFlake "%s/.nixos").nixosConfigurations.%s.options', home, host),
+          expr = host_config .. ".options",
         },
         home_manager = {
-          expr = string.format('(builtins.getFlake "%s/.nixos").homeConfigurations."%s@%s".options', home, user, host),
+          expr = host_config .. ".options.home-manager.users.type.getSubOptions []",
         },
       },
     },
