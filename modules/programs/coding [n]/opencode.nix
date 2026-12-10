@@ -3,6 +3,11 @@
     programs.opencode = {
       enable = true;
 
+      settings.agents = {
+        build.model = "openai/gpt-6.2-sol#medium";
+        plan.model = "openai/gpt-6.2-astra#medium";
+      };
+
       # opencode evaluates the LAST matching rule; keys serialize
       # alphabetically so the *.config/sops* deny sorts before the sops asks
       settings.permission = let
