@@ -1,9 +1,21 @@
 {
   flake.modules.homeManager.restic = {
     config,
+    lib,
+    osConfig,
     pkgs,
     ...
   }: let
+    resticHost = "137.23.31.130";
+    requiresDock = osConfig.networking.hostName == "thinkpad";
+    dockReady = pkgs.writeShellScript "restic-dock-ready" ''
+      interface=enp0s20f0u2u4
+      [[ -r "/sys/class/net/$interface/carrier" ]] || exit 1
+      read -r carrier < "/sys/class/net/$interface/carrier" || exit 1
+      [[ "$carrier" == 1 ]] || exit 1
+      route=$(${pkgs.iproute2}/bin/ip -o -4 route get ${resticHost} 2>/dev/null) || exit 1
+      [[ "$route" == *" dev $interface "* ]]
+    '';
     resticWrapper = pkgs.writeShellScriptBin "restic" ''
       # Wraps restic so i don't need to source a .env file
       export RESTIC_REPOSITORY_FILE="${config.sops.secrets.restic-remote-repo.path}"
@@ -26,7 +38,7 @@
       enableDefaultConfig = false;
 
       settings."restic-oracle" = {
-        hostname = "137.23.31.130";
+        hostname = resticHost;
         user = "ubuntu";
         identityFile = config.sops.secrets.restic-ssh-key.path;
         identitiesOnly = true;
@@ -60,6 +72,40 @@
             OnCalendar = "Daily";
             Persistent = true;
           };
+          backupPrepareCommand = lib.mkIf requiresDock ''
+            until ${dockReady}; do
+              ${pkgs.coreutils}/bin/sleep 60
+            done
+          '';
+          backupCleanupCommand = ''
+            # Track actual attempts in the user session, independent of time offline.
+            counter="$XDG_RUNTIME_DIR/restic-remote-backup-failures"
+            if [[ "$SERVICE_RESULT" == success ]]; then
+              printf '0\n' > "$counter"
+              exit 0
+            fi
+
+            ${lib.optionalString requiresDock ''
+              # A dock disconnect during a backup is an offline period.
+              ${dockReady} || exit 0
+            ''}
+            failures=0
+            if [[ -f "$counter" ]]; then
+              read -r failures < "$counter"
+            fi
+            (( failures < 3 )) || exit 0
+            failures=$((failures + 1))
+            printf '%s\n' "$failures" > "$counter"
+            (( failures == 3 )) || exit 0
+
+            message="This device's Restic backup job failed three attempts in a row. Check the backup service journal for details."
+            printf '%s\n' "$message" >&2
+            ${lib.optionalString config.services.dunst.enable ''
+              ${pkgs.coreutils}/bin/timeout 10 ${pkgs.dunst}/bin/dunstify \
+                --app-name=Restic --stack-tag=restic-remote-backup \
+                "Restic backup needs attention" "$message" || true
+            ''}
+          '';
           pruneOpts = [
             "--keep-last 10"
           ];
@@ -71,10 +117,6 @@
       Unit = {
         Wants = ["sops-nix.service"];
         After = ["sops-nix.service"];
-        # TEMP: disabling cause annoying
-        # OnFailure = [
-        #   "important-unit-failed@%n.service"
-        # ];
       };
       Service = {
         Restart = "on-failure";
