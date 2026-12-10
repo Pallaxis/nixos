@@ -5,6 +5,9 @@
       settings = {
         user.name = "Henry Paradise";
         user.email = "henryparadise@outlook.co.nz";
+        user.signingKey = "~/.ssh/id_ed25519.pub";
+        gpg.format = "ssh";
+        commit.gpgSign = true;
 
         diff.tool = "nvimdiff";
 
