@@ -56,7 +56,21 @@
       systemd.enable = true;
       systemd.variables = ["--all"];
     };
-    services.hyprpolkitagent.enable = true;
+    services.hyprpolkitagent = {
+      enable = true;
+      # FIXME: After updating nixpkgs, check pkgs/by-name/hy/hyprpolkitagent/package.nix.
+      # Remove this override when its source tag contains ab58143 (`git tag --contains ab58143`
+      # in the upstream repo), or when the nixpkgs package applies the equivalent patch.
+      package = pkgs.hyprpolkitagent.overrideAttrs (old: {
+        patches = (old.patches or []) ++ [
+          (pkgs.fetchurl {
+            name = "hyprpolkitagent-reregister-after-polkitd-restart.patch";
+            url = "https://github.com/hyprwm/hyprpolkitagent/commit/ab58143003739a23c60c22649ee69bb7b892462f.patch";
+            hash = "sha256-r9jzX249Ij8Ds0eh6LfGiRMZvuAB4nxXO14Kj9AIeD0=";
+          })
+        ];
+      });
+    };
     services.dunst.enable = true;
     gtk = {
       enable = true;
