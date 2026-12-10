@@ -1,5 +1,5 @@
-{inputs, ...}: {
-  config.flake.factory.diskoBtrfsLuks = {
+{inputs, ...}: let
+  mkBtrfs = encrypted: {
     device,
     swapSize,
   }: let
@@ -59,9 +59,9 @@
     partitions = {
       ESP = espPartition;
 
-      luks = {
+      ${if encrypted then "luks" else "root"} = {
         size = "100%";
-        content = luksContent;
+        content = if encrypted then luksContent else btrfsContent;
       };
     };
 
@@ -79,5 +79,10 @@
       inherit device;
       content = gptContent;
     };
+  };
+in {
+  config.flake.factory = {
+    diskoBtrfs = mkBtrfs false;
+    diskoBtrfsLuks = mkBtrfs true;
   };
 }
