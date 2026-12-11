@@ -30,6 +30,39 @@
           --group "KDE Action Restrictions" --key run_command --type bool false
       '';
 
+      # shortcut: covers the installed Milou search providers, recheck krunner --list after upgrades.
+      xdg.configFile.krunnerrc.text = ''
+        [Plugins]
+        baloosearchEnabled=false
+        calculatorEnabled=false
+        helprunnerEnabled=false
+        krunner_appstreamEnabled=false
+        krunner_bookmarksrunnerEnabled=false
+        krunner_charrunnerEnabled=false
+        krunner_colorsEnabled=false
+        krunner_dictionaryEnabled=false
+        krunner_katesessionsEnabled=false
+        krunner_keysEnabled=false
+        krunner_killEnabled=false
+        krunner_konsoleprofilesEnabled=false
+        krunner_kwinEnabled=false
+        krunner_placesrunnerEnabled=false
+        krunner_plasma-desktopEnabled=false
+        krunner_powerdevilEnabled=false
+        krunner_recentdocumentsEnabled=false
+        krunner_servicesEnabled=false
+        krunner_sessionsEnabled=false
+        krunner_shellEnabled=false
+        krunner_spellcheckEnabled=false
+        krunner_systemsettingsEnabled=false
+        krunner_webshortcutsEnabled=false
+        locationsEnabled=false
+        org.kde.activities2Enabled=false
+        org.kde.datetimeEnabled=false
+        unitconverterEnabled=false
+        windowsEnabled=false
+      '';
+
       # Bigscreen 6.8 reads an exclusion list, generated here from the TV app allowlist.
       xdg.configFile."applications-blacklistrc".source = pkgs.runCommand "tv-applications-blacklistrc" {} ''
         printf '%s\n' brave-origin com.moonlight_stream.Moonlight systemsettings VacuumTube | sort -u > allowed
