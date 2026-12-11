@@ -6,9 +6,12 @@
       shell = "${pkgs.shadow}/bin/nologin";
     };
 
-    services.displayManager.autoLogin = {
-      enable = true;
-      user = "media";
+    services.displayManager = {
+      autoLogin = {
+        enable = true;
+        user = "media";
+      };
+      sddm.autoLogin.relogin = true;
     };
 
     home-manager.users.media = {
