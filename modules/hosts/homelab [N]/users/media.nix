@@ -30,6 +30,14 @@
           --group "KDE Action Restrictions" --key run_command --type bool false
       '';
 
+      home.activation.disableAutomaticScreenLock = lib.hm.dag.entryAfter ["writeBoundary"] ''
+        for key in Autolock LockOnResume; do
+          run ${lib.getExe' pkgs.kdePackages.kconfig "kwriteconfig6"} \
+            --file "${config.xdg.configHome}/kscreenlockerrc" \
+            --group Daemon --key "$key" --type bool false
+        done
+      '';
+
       # shortcut: covers the installed Milou search providers, recheck krunner --list after upgrades.
       xdg.configFile.krunnerrc.text = ''
         [Plugins]
