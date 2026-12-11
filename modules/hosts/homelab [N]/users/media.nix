@@ -6,6 +6,8 @@
       shell = "${pkgs.shadow}/bin/nologin";
     };
 
+    services.openssh.settings.DenyUsers = ["media"];
+
     services.displayManager = {
       autoLogin = {
         enable = true;
@@ -14,13 +16,19 @@
       sddm.autoLogin.relogin = true;
     };
 
-    home-manager.users.media = {config, osConfig, ...}: let
+    home-manager.users.media = {config, lib, osConfig, ...}: let
       desktopClosure = pkgs.closureInfo {
         rootPaths = [osConfig.system.path config.home.path pkgs.kdePackages.plasma-bigscreen];
       };
     in {
       home.stateVersion = "26.05";
       programs.brave-origin.enable = true;
+
+      home.activation.disableKRunner = lib.hm.dag.entryAfter ["writeBoundary"] ''
+        run ${lib.getExe' pkgs.kdePackages.kconfig "kwriteconfig6"} \
+          --file "${config.xdg.configHome}/kdeglobals" \
+          --group "KDE Action Restrictions" --key run_command --type bool false
+      '';
 
       # Bigscreen 6.8 reads an exclusion list, generated here from the TV app allowlist.
       xdg.configFile."applications-blacklistrc".source = pkgs.runCommand "tv-applications-blacklistrc" {} ''
