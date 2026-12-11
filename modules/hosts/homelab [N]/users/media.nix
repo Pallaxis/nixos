@@ -14,9 +14,29 @@
       sddm.autoLogin.relogin = true;
     };
 
-    home-manager.users.media = {
+    home-manager.users.media = {config, osConfig, ...}: let
+      desktopClosure = pkgs.closureInfo {
+        rootPaths = [osConfig.system.path config.home.path pkgs.kdePackages.plasma-bigscreen];
+      };
+    in {
       home.stateVersion = "26.05";
       programs.brave-origin.enable = true;
+
+      # Bigscreen 6.8 reads an exclusion list, generated here from the TV app allowlist.
+      xdg.configFile."applications-blacklistrc".source = pkgs.runCommand "tv-applications-blacklistrc" {} ''
+        printf '%s\n' brave-origin com.moonlight_stream.Moonlight systemsettings VacuumTube | sort -u > allowed
+        while IFS= read -r package; do
+          if [ -d "$package/share/applications" ]; then
+            find -L "$package/share/applications" -name '*.desktop' -printf '%f\n'
+          fi
+        done < ${desktopClosure}/store-paths | sed 's/\.desktop$//' | sort -u > installed
+        diff -u allowed <(comm -12 allowed installed)
+        {
+          echo '[Applications]'
+          printf 'blacklist='
+          comm -23 installed allowed | paste -sd ','
+        } > "$out"
+      '';
 
       xdg.mimeApps = {
         enable = true;
