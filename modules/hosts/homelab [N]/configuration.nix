@@ -12,7 +12,6 @@
 
       moonlight
       tv
-      gaming
     ];
     networking.hostName = "homelab";
 
