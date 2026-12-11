@@ -17,6 +17,8 @@
     # another dependency
     qt.enable = true;
 
+    programs.kde-pim.enable = false;
+
     # strips unneeded default packages
     environment.plasma6.excludePackages = with pkgs.kdePackages; [
       ark
@@ -58,11 +60,6 @@
       })
     ];
 
-    # unrelated to bigscreen
-    environment.systemPackages = with pkgs; [
-      vacuum-tube
-      imv
-      mpv
-    ];
+    environment.systemPackages = [pkgs.vacuum-tube];
   };
 }
