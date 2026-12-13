@@ -138,6 +138,7 @@ Scope {
 
           DateWidget {
             id: dateWidget
+            barScreen: panelWindow.screen
           }
         }
 

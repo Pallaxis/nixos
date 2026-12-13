@@ -4,13 +4,11 @@ import Quickshell
 import QtQuick
 
 Singleton {
-  id: root
-  readonly property string date: {
-    text: Qt.formatDateTime(clock.date, "dd-MM");
-  }
+  readonly property date today: clock.date
+  readonly property string date: Qt.formatDateTime(today, "dd-MM")
 
   SystemClock {
     id: clock
-    precision: SystemClock.Hours
+    precision: SystemClock.Minutes
   }
 }
