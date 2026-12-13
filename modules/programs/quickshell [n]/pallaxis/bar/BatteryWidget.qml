@@ -6,7 +6,6 @@ Row {
     Theme {
       id: globalTheme
     }
-    // color: Battery.isCharging ? "#2ecc71" : "#ffffff"
     color: globalTheme.textColour
     font.family: globalTheme.fontName
     text: {
@@ -14,7 +13,7 @@ Row {
         return "";
 
       let icon = "⚠️";
-      if (Battery.isCharging)
+      if (Battery.onExternalPower)
         icon = "󰂄";
       else if (Battery.percentage > 97)
         icon = "󰁹";
