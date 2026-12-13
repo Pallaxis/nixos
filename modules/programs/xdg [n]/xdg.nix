@@ -1,18 +1,20 @@
 {
-  flake.modules.homeManager.xdg = {
+  flake.modules.homeManager.xdg = {config, ...}: let
+    inherit (config.home) homeDirectory;
+  in {
     xdg = {
       enable = true;
 
       userDirs = {
         enable = true;
-        desktop = "desktop";
-        documents = "documents";
-        download = "downloads";
-        music = "music";
-        pictures = "pictures";
-        publicShare = "public";
-        templates = "templates";
-        videos = "videos";
+        desktop = "${homeDirectory}/desktop";
+        documents = "${homeDirectory}/documents";
+        download = "${homeDirectory}/downloads";
+        music = "${homeDirectory}/music";
+        pictures = "${homeDirectory}/pictures";
+        publicShare = "${homeDirectory}/public";
+        templates = "${homeDirectory}/templates";
+        videos = "${homeDirectory}/videos";
       };
 
       mimeApps.enable = true;
