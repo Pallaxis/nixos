@@ -12,6 +12,8 @@ vim.api.nvim_create_autocmd("TextYankPost", {
 vim.api.nvim_create_autocmd("BufReadPost", {
   pattern = "*",
   callback = function()
+    local name = vim.fn.expand("%:t")
+    if name == "COMMIT_EDITMSG" or name == "git-rebase-todo" then return end
     local mark = vim.api.nvim_buf_get_mark(0, '"')
     local lcount = vim.api.nvim_buf_line_count(0)
     if mark[1] > 0 and mark[1] <= lcount then
