@@ -10,6 +10,7 @@
       enable = true;
 
       extensions = [
+        "nngceckbapebfimnlniiiahkandclblb" # Bitwarden Password Manager
         "mnjggcdmjocbbbhaepdhchncahnbgone" # SponsorBlock
       ];
     };
