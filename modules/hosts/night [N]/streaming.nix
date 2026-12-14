@@ -11,11 +11,10 @@
         cudaPackages = pkgs.cudaPackages;
       };
 
-      # Hyprland is wlroots-based. Without this Sunshine tries the portal and
-      # can hang on Hyprland's missing RemoteDesktop interface.
       settings = {
         controller = "enabled";
-        gamepad = "xone";
+        # Use uinput so Steam doesn't open xpadneo's virtual Bluetooth pad via HIDAPI.
+        gamepad = "x360";
       };
     };
   };
