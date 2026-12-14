@@ -3,7 +3,51 @@
     pkgs,
     lib,
     ...
-  }: {
+  }: let
+    countdown = pkgs.writeShellApplication {
+      name = "countdown";
+      runtimeInputs = [pkgs.coreutils pkgs.libnotify];
+      text = ''
+        if [[ $# -ne 1 || ! $1 =~ ^0*([1-9][0-9]*|0)$ ]]; then
+          printf 'Usage: countdown <seconds> (a non-negative integer)\n' >&2
+          exit 2
+        fi
+
+        duration=$((10#''${BASH_REMATCH[1]}))
+        if [[ $duration != "''${BASH_REMATCH[1]}" ]]; then
+          printf 'countdown: duration is too large\n' >&2
+          exit 2
+        fi
+
+        SECONDS=0
+        remaining=$duration
+        while (( remaining > 0 )); do
+          printf '\r%02d:%02d:%02d' "$((remaining / 3600))" "$((remaining / 60 % 60))" "$((remaining % 60))"
+          sleep 1
+          remaining=$((duration - SECONDS))
+        done
+        printf '\r00:00:00\n'
+        notify-send 'Countdown Completed!'
+      '';
+    };
+
+    stopwatch = pkgs.writeShellApplication {
+      name = "stopwatch";
+      runtimeInputs = [pkgs.coreutils];
+      text = ''
+        trap 'printf "\n"; exit 130' INT
+
+        SECONDS=0
+        while true; do
+          elapsed=$SECONDS
+          printf '\r%02d:%02d:%02d' "$((elapsed / 3600))" "$((elapsed / 60 % 60))" "$((elapsed % 60))"
+          sleep 1
+        done
+      '';
+    };
+  in {
+    home.packages = [countdown stopwatch];
+
     programs.zsh = {
       enable = true;
       defaultKeymap = "emacs";
@@ -108,22 +152,6 @@
               return 1
             fi
             ssh -G $1 | awk '/^hostname/{print $2}'
-          }
-          stopwatch() {
-            start=$(date +%s)
-            while true; do
-              time="$(($(date +%s) - $start))"
-              printf '%s\r' "$(date -u -d "@$time" +%H:%M:%S)"
-            done
-          }
-          countdown() {
-            start="$(( $(date '+%s') + $1))"
-            while [ $start -ge $(date +%s) ]; do
-              time="$(( $start - $(date +%s) ))"
-              printf '%s\r' "$(date -u -d "@$time" +%H:%M:%S)"
-              sleep 0.1
-            done
-            notify-send Countdown Completed!
           }
           udm() {
             udisksctl mount -b "$1" > /dev/null 2>&1
