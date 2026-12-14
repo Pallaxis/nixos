@@ -8,6 +8,8 @@
   }: let
     resticHost = "137.23.31.130";
     requiresDock = osConfig.networking.hostName == "thinkpad";
+    backup = config.services.restic.backups.remoteBackup;
+    retryLock = "--retry-lock=5m";
     dockReady = pkgs.writeShellScript "restic-dock-ready" ''
       interface=enp0s20f0u2u4
       [[ -r "/sys/class/net/$interface/carrier" ]] || exit 1
@@ -72,6 +74,7 @@
             OnCalendar = "Daily";
             Persistent = true;
           };
+          extraBackupArgs = [retryLock];
           backupPrepareCommand = lib.mkIf requiresDock ''
             until ${dockReady}; do
               ${pkgs.coreutils}/bin/sleep 60
@@ -107,8 +110,10 @@
             ''}
           '';
           pruneOpts = [
+            retryLock
             "--keep-last 10"
           ];
+          checkOpts = [retryLock];
         };
       };
     };
@@ -119,6 +124,8 @@
         After = ["sops-nix.service"];
       };
       Service = {
+        # ExecStartPre waits for the dock on ThinkPad. Clear stale locks before backup.
+        ExecStart = lib.mkBefore ["${lib.getExe backup.package} unlock"];
         Restart = "on-failure";
         RestartSec = "5min";
       };
