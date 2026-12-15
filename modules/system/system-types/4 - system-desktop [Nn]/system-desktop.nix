@@ -15,7 +15,7 @@
     environment.systemPackages = [pkgs.keepassxc];
   };
 
-  flake.modules.homeManager.system-desktop = {pkgs, ...}: {
+  flake.modules.homeManager.system-desktop = {
     imports = with inputs.self.modules.homeManager; [
       environment
       firefox
@@ -24,10 +24,5 @@
       opencode
       codex
     ];
-
-    programs.brave-origin = {
-      extensions = ["oboonakemofpalcgghocfoadofidjkkk"]; # KeePassXC-Browser
-      nativeMessagingHosts = [pkgs.keepassxc];
-    };
   };
 }
