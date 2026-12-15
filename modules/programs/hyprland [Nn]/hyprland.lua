@@ -20,6 +20,7 @@ end
 
 Term = "foot"
 Browser = "brave-origin"
+local bitwarden_class = "brave-nngceckbapebfimnlniiiahkandclblb-Default"
 --
 -- Monitors
 --
@@ -238,8 +239,15 @@ hl.bind("SUPER + L", hl.dsp.focus({ direction = "r" }))
 -- hl.bind(keys, dispatcher, { flag1 = true, flag2 = true })
 hl.bind("SUPER + C", hl.dsp.window.kill(), { description = "Kills active window" })
 hl.bind("SUPER + W", function()
-  hl.dispatch(hl.dsp.window.float({ action = "toggle", window = "activewindow" }))
-  hl.dispatch(hl.dsp.window.resize({ x = 1000, y = 800 }))
+  local window = hl.get_active_window()
+  if not window then
+    return
+  end
+
+  hl.dispatch(hl.dsp.window.float({ action = "toggle", window = window }))
+  if window.initial_class ~= bitwarden_class then
+    hl.dispatch(hl.dsp.window.resize({ x = 1000, y = 800 }))
+  end
 end, { description = "Toggles window floating" })
 hl.bind("SUPER + G", hl.dsp.group.toggle(), { description = "Toggle focused window to group" })
 hl.bind("ALT + return", hl.dsp.window.fullscreen({ action = "toggle" }), { description = "Toggle fullscreen" })
@@ -377,6 +385,13 @@ hl.window_rule({ match = { class = "^(org.mozilla.Thunderbird)$", title = "negat
 hl.window_rule({ match = { class = "^(xdg-desktop-portal-gtk)$" }, float = true })
 hl.window_rule({ match = { class = "^(vlc)$" }, float = true })
 hl.window_rule({ match = { class = "^(yad)$" }, float = true })
+-- Match Bitwarden's default pop-out size to avoid clipping on native Wayland.
+hl.window_rule({
+  match = { initial_class = "^" .. bitwarden_class .. "$", xwayland = false },
+  float = true,
+  center = true,
+  size = { 480, 630 },
+})
 hl.window_rule({ match = { title = "^(Picture-in-Picture)$" }, float = true })
 hl.window_rule({ match = { title = "^(Keybindings)$" }, float = true })
 hl.window_rule({ match = { class = "^(ffplay)$" }, float = true, no_initial_focus = true })
