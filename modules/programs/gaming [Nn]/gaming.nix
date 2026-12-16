@@ -48,7 +48,9 @@
         gamescope.log(gamescope.log_priority.info, text)
       end
 
-      info("Enabling explicit sync: " .. tostring(gamescope.convars.drm_debug_disable_explicit_sync.value) .. " -> " .. tostring(true))
+      -- TODO: Disabling DRM explicit sync fixed Warframe stutter. Retest without this
+      -- workaround after Gamescope or NVIDIA updates and remove it if playback stays smooth.
+      info("drm_debug_disable_explicit_sync: " .. tostring(gamescope.convars.drm_debug_disable_explicit_sync.value) .. " -> " .. tostring(true))
       gamescope.convars.drm_debug_disable_explicit_sync.value = true
     '';
   };

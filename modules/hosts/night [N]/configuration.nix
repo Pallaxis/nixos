@@ -16,12 +16,14 @@
     # Steam hardware: loads uinput module + Steam controller udev rules
     hardware.steam-hardware.enable = true;
 
-    # Patch steam-run to bind-mount /dev/input into the bubblewrap container,
-    # so Steam can see the virtual gamepad Sunshine creates via libvirtualhid/uinput.
-    nixpkgs.overlays = [ (self: super: {
-      steam-run = super.steam-run.overrideAttrs (old: {
-        extraBwrapArgs = (old.extraBwrapArgs or []) ++ [ "--bind" "/dev/input" "/dev/input" ];
-      });
-    })];
+    # NOTE: Steam uses pkgs.steam and the FHS sandbox already exposes /dev.
+    # If Moonlight controller input breaks, uncomment this overlay, rebuild night
+    # and retest the same game. If it still fails, check Sunshine's virtual
+    # gamepad under /dev/input, device permissions and Steam Input.
+    # nixpkgs.overlays = [ (self: super: {
+    #   steam-run = super.steam-run.overrideAttrs (old: {
+    #     extraBwrapArgs = (old.extraBwrapArgs or []) ++ [ "--bind" "/dev/input" "/dev/input" ];
+    #   });
+    # })];
   };
 }
