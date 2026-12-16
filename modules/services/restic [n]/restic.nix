@@ -120,6 +120,8 @@
 
     systemd.user.services."restic-backups-remoteBackup" = {
       Unit = {
+        # Let an in-flight backup finish without blocking Home Manager activation.
+        X-SwitchMethod = "keep-old";
         Wants = ["sops-nix.service"];
         After = ["sops-nix.service"];
       };
@@ -133,15 +135,6 @@
 
     # TODO: setup a rest server for faster transfers & over https
     # https://github.com/restic/rest-server
-
-    # Extends the generated systemd service to wait for network online
-    # may be unneeded, disabling to test
-    # systemd.user.services.restic-backups-remoteBackup = {
-    #   Unit = {
-    #     After = ["network-online.target"];
-    #     Wants = ["network-online.target"];
-    #   };
-    # };
 
     home.packages = [resticWrapper];
   };
