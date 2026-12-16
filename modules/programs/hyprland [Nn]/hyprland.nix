@@ -38,6 +38,7 @@
     ];
 
     home = {
+      packages = [pkgs.playerctl];
       # file.".config/hypr/scripts".source = ./scripts;
       pointerCursor = {
         enable = true;

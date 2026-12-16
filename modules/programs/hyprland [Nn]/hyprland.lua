@@ -177,6 +177,7 @@ hl.animation({ leaf = "fade", enabled = true, speed = 10, bezier = "default" })
 --
 
 hl.config({
+  dwindle = { preserve_split = true },
   general = {
     gaps_in = 2,
     gaps_out = 5,
@@ -244,9 +245,10 @@ hl.bind("SUPER + W", function()
     return
   end
 
+  local entering_float = not window.floating
   hl.dispatch(hl.dsp.window.float({ action = "toggle", window = window }))
-  if window.initial_class ~= bitwarden_class then
-    hl.dispatch(hl.dsp.window.resize({ x = 1000, y = 800 }))
+  if entering_float and window.initial_class ~= bitwarden_class then
+    hl.dispatch(hl.dsp.window.resize({ x = 1000, y = 800, relative = false, window = window }))
   end
 end, { description = "Toggles window floating" })
 hl.bind("SUPER + G", hl.dsp.group.toggle(), { description = "Toggle focused window to group" })
@@ -311,10 +313,12 @@ hl.bind("SUPER + ALT + 7", hl.dsp.window.move({ workspace = 7, follow = false })
 hl.bind("SUPER + ALT + 8", hl.dsp.window.move({ workspace = 8, follow = false }), { description = "Move focused window to workspace 8 silently" })
 hl.bind("SUPER + ALT + 9", hl.dsp.window.move({ workspace = 9, follow = false }), { description = "Move focused window to workspace 9 silently" })
 hl.bind("SUPER + ALT + 0", hl.dsp.window.move({ workspace = 10, follow = false }), { description = "Move focused window to workspace 10 silently" })
-hl.bind("SUPER + CTRL + L", hl.dsp.focus({ direction = "r" }), { description = "Go to next workspace" })
-hl.bind("SUPER + CTRL + H", hl.dsp.focus({ direction = "l" }), { description = "Go to prev workspace" })
-hl.bind("SUPER + mouse_down", hl.dsp.focus({ direction = "r" }), { description = "Scroll to next workspace" })
-hl.bind("SUPER + mouse_up", hl.dsp.focus({ direction = "l" }), { description = "Scroll to prev workspace" })
+hl.bind("SUPER + CTRL + L", hl.dsp.focus({ workspace = "r+1" }), { description = "Go to next workspace" })
+hl.bind("SUPER + CTRL + H", hl.dsp.focus({ workspace = "r-1" }), { description = "Go to prev workspace" })
+hl.bind("SUPER + CTRL + ALT + L", hl.dsp.window.move({ workspace = "r+1", follow = true }), { description = "Move window to next workspace" })
+hl.bind("SUPER + CTRL + ALT + H", hl.dsp.window.move({ workspace = "r-1", follow = true }), { description = "Move window to previous workspace" })
+hl.bind("SUPER + mouse_down", hl.dsp.focus({ workspace = "e+1" }), { description = "Scroll to next workspace" })
+hl.bind("SUPER + mouse_up", hl.dsp.focus({ workspace = "e-1" }), { description = "Scroll to prev workspace" })
 hl.bind("SUPER + CTRL + SHIFT + H", hl.dsp.window.move({ direction = "l" }), { description = "Move window left" })
 hl.bind("SUPER + CTRL + SHIFT + J", hl.dsp.window.move({ direction = "d" }), { description = "Move window down" })
 hl.bind("SUPER + CTRL + SHIFT + K", hl.dsp.window.move({ direction = "u" }), { description = "Move window up" })
@@ -322,7 +326,7 @@ hl.bind("SUPER + CTRL + SHIFT + L", hl.dsp.window.move({ direction = "r" }), { d
 hl.bind("SUPER + ALT + S", hl.dsp.window.move({ workspace = "special" }), { description = "Move window to special workspace" })
 hl.bind("SUPER + SHIFT + S", hl.dsp.window.move({ workspace = "special", follow = true }), { description = "Move window to special workspace" })
 hl.bind("SUPER + S", hl.dsp.workspace.toggle_special({ "special" }), { description = "Toggle special workspace" })
--- hl.bind("SUPER + D", hl.dsp.layout("togglesplit"), { description = "Toggle layout" }) -- requires preserve_split to be set
+hl.bind("SUPER + D", hl.dsp.layout("togglesplit"), { description = "Toggle split direction" })
 
 hl.bind("SUPER + SHIFT + H", hl.dsp.window.resize({ x = -30, y = 0, relative = true }), { repeating = true })
 hl.bind("SUPER + SHIFT + J", hl.dsp.window.resize({ x = 0, y = 30, relative = true }), { repeating = true })
