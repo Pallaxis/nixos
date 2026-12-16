@@ -14,7 +14,7 @@
         Appearance = {
           style = "kvantum";
           custom_palette = "true";
-          color_scheme_path = "${config.xdg.configHome}/qt6ct/style-colors.conf";
+          color_scheme_path = "${config.xdg.configHome}/qt5ct/style-colors.conf";
         };
       };
     };

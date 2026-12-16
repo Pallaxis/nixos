@@ -20,14 +20,6 @@
         name = "brightness";
         runtimeInputs = with pkgs; [brightnessctl coreutils gawk dunst];
         text = ''
-          dim_monitors() {
-              exit 0 # disabling for now
-          }
-
-          restore_brightness(){
-              exit 0 # disabling for now
-          }
-
           increase_brightness(){
             local output=""
             output=$(brightnessctl set 5%+ | awk '/Current/{print $4}' | tr -d '()')
@@ -40,12 +32,13 @@
             dunstify -u low -h string:x-dunst-stack-tag:brightness -h int:value:"$output" "Brightness: ''${output}"
           }
 
-          # Check if the first argument is supplied and if the function exists
-          if [ -n "$1" ] && declare -f "$1" > /dev/null; then
-              "$1"
-          else
-              echo "Function '$1' does not exist or no function name provided."
-          fi
+          case "''${1:-}" in
+            increase_brightness|decrease_brightness) "$1" ;;
+            *)
+              echo "Usage: brightness {increase_brightness|decrease_brightness}" >&2
+              exit 1
+              ;;
+          esac
         '';
       })
     ];

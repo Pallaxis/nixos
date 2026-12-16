@@ -23,7 +23,7 @@
               ${pkgs.hyprshutdown}/bin/hyprshutdown --top-label "Rebooting..." --post-cmd "${pkgs.systemd}/bin/systemctl reboot"
               ;;
           "󰗽 Logout")
-              ${pkgs.hyprshutdown}/bin/hyprshutdown --top-label "Logging out..." --post-cmd "${pkgs.systemd}/bin/loginctl terminate-user """
+              ${pkgs.hyprshutdown}/bin/hyprshutdown --top-label "Logging out..."
               ;;
           *)
               echo "how did we get here"

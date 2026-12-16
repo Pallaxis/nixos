@@ -12,6 +12,7 @@
       enable = true;
     };
 
+    security.pam.services.hyprlock = {};
     services.upower.enable = true;
 
     services.greetd = {
@@ -81,5 +82,6 @@
       systemd.enable = true;
       systemd.target = "hyprland-session.target";
     };
+    systemd.user.services.quickshell.Unit.PartOf = ["hyprland-session.target"];
   };
 }

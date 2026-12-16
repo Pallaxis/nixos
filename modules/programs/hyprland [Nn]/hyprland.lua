@@ -182,8 +182,8 @@ hl.config({
     gaps_in = 2,
     gaps_out = 5,
     border_size = 2,
-    ["col.active_border"] = { colors = { "rgba(f5c2e7ff)", "rgba(cba6f7ff)", angle = "45deg" } },
-    ["col.inactive_border"] = { colors = { "rgba(89b4faff)", "rgba(89b4fadf)", angle = "45deg" } },
+    ["col.active_border"] = { colors = { "rgba(f5c2e7ff)", "rgba(cba6f7ff)" } },
+    ["col.inactive_border"] = { colors = { "rgba(89b4faff)", "rgba(89b4fadf)" } },
     layout = "dwindle",
     resize_on_border = true,
   },
@@ -238,7 +238,8 @@ hl.bind("SUPER + K", hl.dsp.focus({ direction = "u" }))
 hl.bind("SUPER + L", hl.dsp.focus({ direction = "r" }))
 
 -- hl.bind(keys, dispatcher, { flag1 = true, flag2 = true })
-hl.bind("SUPER + C", hl.dsp.window.kill(), { description = "Kills active window" })
+hl.bind("SUPER + C", hl.dsp.window.close(), { description = "Close focused window" })
+hl.bind("SUPER + SHIFT + C", hl.dsp.window.kill(), { description = "Force kill focused application" })
 hl.bind("SUPER + W", function()
   local window = hl.get_active_window()
   if not window then
@@ -255,8 +256,6 @@ hl.bind("SUPER + G", hl.dsp.group.toggle(), { description = "Toggle focused wind
 hl.bind("ALT + return", hl.dsp.window.fullscreen({ action = "toggle" }), { description = "Toggle fullscreen" })
 hl.bind("SUPER + SHIFT + F", hl.dsp.exec_cmd("windowpin"), { description = "Pin focused window" })
 hl.bind("CONTROL + ESCAPE", hl.dsp.exec_cmd("systemctl --user is-active quickshell && systemctl --user stop quickshell || systemctl --user start quickshell"), { description = "Toggle quickshell" })
--- hl.bind("CONTROL + ESCAPE", hl.dsp.exec_cmd("systemctl --user is-active waybar && systemctl --user stop waybar || systemctl --user start waybar"), { description = "Toggle waybar" })
--- hl.bind("CONTROL + ESCAPE", hl.dsp.exec_cmd("pkill waybar || waybar"), { description = "Toggle waybar" })
 hl.bind("SUPER + ALT + W", hl.dsp.exec_cmd("select-wp"), { description = "Wallpaper selection script" })
 hl.bind("SUPER + T", hl.dsp.exec_cmd(Term), { description = "Launch terminal" })
 hl.bind("SUPER + B", hl.dsp.exec_cmd(Browser), { description = "Launch browser" })
@@ -333,8 +332,8 @@ hl.bind("SUPER + SHIFT + J", hl.dsp.window.resize({ x = 0, y = 30, relative = tr
 hl.bind("SUPER + SHIFT + K", hl.dsp.window.resize({ x = 0, y = -30, relative = true }), { repeating = true })
 hl.bind("SUPER + SHIFT + L", hl.dsp.window.resize({ x = 30, y = 0, relative = true }), { repeating = true })
 
-hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("brightness increase_brightness"), { repeating = true, description = "Increase brightness" })
-hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightness decrease_brightness"), { repeating = true, description = "Decrease brightness" })
+hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("brightness increase_brightness"), { locked = true, repeating = true, description = "Increase brightness" })
+hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightness decrease_brightness"), { locked = true, repeating = true, description = "Decrease brightness" })
 
 hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
 hl.bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })

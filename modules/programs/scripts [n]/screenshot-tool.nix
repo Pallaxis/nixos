@@ -5,19 +5,19 @@
       runtimeInputs = [pkgs.grimblast];
       text = ''
         show_usage() {
-          echo "Usage: screenshot-tool [command] [options]"
+          echo "Usage: screenshot-tool [command]"
           echo ""
           echo "Commands:"
-          echo "  freeze-area               Install and configure Windows VM"
-          echo "  freeze-area-save          Remove Windows VM and optionally its data"
-          echo "  copy-focused-monitor      Stop the running Windows VM"
-          echo "  copy-all-monitors         Show current VM status"
+          echo "  freeze-area               Copy a frozen selection"
+          echo "  freeze-area-save          Copy and save a frozen selection"
+          echo "  copy-focused-monitor      Copy the focused monitor"
+          echo "  copy-all-monitors         Copy all monitors"
           echo "  help                      Show this help message"
           echo ""
         }
 
         # Main command dispatcher
-        case "$1" in
+        case "''${1:-}" in
           freeze-area)
             grimblast --freeze copy area
             ;;

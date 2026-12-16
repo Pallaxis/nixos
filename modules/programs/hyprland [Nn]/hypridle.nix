@@ -19,15 +19,6 @@
           }
 
           # After 10 mins
-          # Dims monitors
-          # Brightens monitors after activity
-          {
-            timeout = 600;
-            on-timeout = "brightness dim_monitors";
-            on-resume = "brightness restore_brightness";
-          }
-
-          # After 10 mins
           # Turns off keyboard backlight
           # Turns on keyboard backlight after activity
           {
