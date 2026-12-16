@@ -24,5 +24,7 @@
       opencode
       codex
     ];
+
+    programs.herdr.desktop.enable = true;
   };
 }
