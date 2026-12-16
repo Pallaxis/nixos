@@ -23,8 +23,7 @@
 
       opencode
       codex
+      herdr
     ];
-
-    programs.herdr.desktop.enable = true;
   };
 }
