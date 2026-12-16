@@ -25,5 +25,7 @@
       codex
       herdr
     ];
+
+    programs.github-copilot-cli.enable = true;
   };
 }
