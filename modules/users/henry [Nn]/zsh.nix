@@ -268,7 +268,6 @@
 
         sudo = "sudo ";
         vi = "nvim";
-        ffplay = "ffplay -fflags nobuffer -flags low_delay -probesize 32 -analyzeduration 1";
         cat = "bat --paging=never --style=grid,header-filename"; # Cat but with colors
         diff = "diff --color"; # Enables color for diffs
         info = "info --vi-keys";

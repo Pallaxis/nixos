@@ -8,6 +8,8 @@
         inputs.self.modules.homeManager.system-desktop
       ];
 
+      programs.zsh.shellAliases.ffplay = "ffplay -fflags nobuffer -flags low_delay -probesize 32 -analyzeduration 1";
+
       programs.opencode.settings.skills = [
         "~/git/rvp-agents/skills"
       ];
