@@ -4,6 +4,8 @@
 
     programs.codex = {
       enable = true;
+      mutableSettings = true;
+      settings.approvals_reviewer = "auto_review";
     };
   };
 }
