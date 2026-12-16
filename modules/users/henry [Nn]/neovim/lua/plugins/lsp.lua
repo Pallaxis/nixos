@@ -5,7 +5,7 @@ local host_config = string.format(
   vim.json.encode(home .. "/.nixos"),
   vim.json.encode(host)
 )
-local servers = { "nixd", "basedpyright", "yaml-language-server", "hyprls", "shellcheck", "qmlls", "lua_ls" }
+local servers = { "nixd", "basedpyright", "yamlls", "hyprls", "bashls", "qmlls", "lua_ls" }
 for _, server in ipairs(servers) do
   vim.lsp.enable(server)
 end

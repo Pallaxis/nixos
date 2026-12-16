@@ -58,7 +58,9 @@
         lua-language-server # lua ls
         basedpyright # python ls
         hyprls # hypr ls
-        shellcheck-minimal # bash ls
+        bash-language-server
+        shellcheck-minimal
+        yaml-language-server
         luajitPackages.jsregexp # for luasnip
         yamllint
         yamlfmt

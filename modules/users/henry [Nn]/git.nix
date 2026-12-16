@@ -13,7 +13,7 @@
 
         diff.tool = "nvimdiff";
 
-        difftool.nvimdiff.cmd = "nvim -c 'DiffviewOpen $LOCAL..$REMOTE'";
+        difftool.nvimdiff.cmd = ''nvim -d "$LOCAL" "$REMOTE"'';
 
         merge.conflictStyle = "zdiff3";
       };
