@@ -10,7 +10,7 @@ Setting up a new machine? The [installation guide](docs/install.md) walks throug
 | --- | --- | --- |
 | [night](modules/hosts/night%20%5BN%5D/configuration.nix) | `system-desktop` | Hyprland, NVIDIA, Steam and controller support |
 | [thinkpad](modules/hosts/thinkpad%20%5BN%5D/configuration.nix) | `system-desktop` | Hyprland, Bluetooth and work packages |
-| [zombie](modules/hosts/zombie%20%5BN%5D/configuration.nix) | `system-desktop` | Hyprland, hybrid AMD/NVIDIA graphics and an agent VM |
+| [zombie](modules/hosts/zombie%20%5BN%5D/configuration.nix) | `system-desktop` | Hyprland and hybrid AMD/NVIDIA graphics |
 | [homelab](modules/hosts/homelab%20%5BN%5D/configuration.nix) | `system-cli` | Nixflix media services, Blocky DNS and Moonlight |
 
 The NixOS profiles build on each other in this order.

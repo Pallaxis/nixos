@@ -2,7 +2,6 @@
   flake.modules.nixos.zombie = {lib, ...}: {
     imports = with inputs.self.modules.nixos; [
       system-desktop
-      agent-vm
       nvidia
 
       hyprland
