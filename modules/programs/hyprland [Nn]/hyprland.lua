@@ -20,7 +20,8 @@ end
 
 Term = "foot"
 Browser = "brave-origin"
-local bitwarden_class = "brave-nngceckbapebfimnlniiiahkandclblb-Default"
+local bitwarden_class_prefix = "brave-nngceckbapebfimnlniiiahkandclblb-"
+local bitwarden_class_pattern = "^" .. bitwarden_class_prefix .. ".*$"
 --
 -- Monitors
 --
@@ -247,8 +248,9 @@ hl.bind("SUPER + W", function()
   end
 
   local entering_float = not window.floating
+  local is_bitwarden = (window.initial_class or ""):find(bitwarden_class_prefix, 1, true) == 1
   hl.dispatch(hl.dsp.window.float({ action = "toggle", window = window }))
-  if entering_float and window.initial_class ~= bitwarden_class then
+  if entering_float and not is_bitwarden then
     hl.dispatch(hl.dsp.window.resize({ x = 1000, y = 800, relative = false, window = window }))
   end
 end, { description = "Toggles window floating" })
@@ -388,11 +390,14 @@ hl.window_rule({ match = { class = "^(org.mozilla.Thunderbird)$", title = "negat
 hl.window_rule({ match = { class = "^(xdg-desktop-portal-gtk)$" }, float = true })
 hl.window_rule({ match = { class = "^(vlc)$" }, float = true })
 hl.window_rule({ match = { class = "^(yad)$" }, float = true })
--- Match Bitwarden's default pop-out size to avoid clipping on native Wayland.
 hl.window_rule({
-  match = { initial_class = "^" .. bitwarden_class .. "$", xwayland = false },
+  match = { initial_class = bitwarden_class_pattern },
   float = true,
   center = true,
+})
+-- Match Bitwarden's default pop-out size to avoid clipping on native Wayland.
+hl.window_rule({
+  match = { initial_class = bitwarden_class_pattern, xwayland = false },
   size = { 480, 630 },
 })
 hl.window_rule({ match = { title = "^(Picture-in-Picture)$" }, float = true })
