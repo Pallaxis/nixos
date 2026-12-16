@@ -27,9 +27,10 @@
   };
 
   flake.modules.homeManager.cli-tools = {pkgs, ...}: {
+    programs.fastfetch.enable = true;
+
     home.packages = with pkgs; [
       cowsay
-      fastfetch
       fortune
       lolcat
       nerd-fonts.jetbrains-mono

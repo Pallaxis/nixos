@@ -13,6 +13,12 @@
         inputs.self.modules.homeManager.system-desktop
       ];
 
+      programs.chromium.enable = true;
+      programs.libreoffice = {
+        enable = true;
+        package = pkgs.libreoffice-stable;
+      };
+
       programs.zsh.shellAliases.ffplay = "ffplay -fflags nobuffer -flags low_delay -probesize 32 -analyzeduration 1";
 
       programs.opencode.settings.skills = [

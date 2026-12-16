@@ -4,13 +4,15 @@
     environment.systemPackages = with pkgs; [
       brightnessctl
       grimblast
-      imv
       libsForQt5.qt5ct
-      mpv
       pavucontrol
       wl-clipboard
     ];
   };
 
-  flake.modules.homeManager.environment.fonts.fontconfig.enable = true;
+  flake.modules.homeManager.environment = {
+    fonts.fontconfig.enable = true;
+    programs.imv.enable = true;
+    programs.mpv.enable = true;
+  };
 }

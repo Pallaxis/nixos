@@ -3,11 +3,9 @@
     environment.systemPackages = with pkgs; [
       # ansible
       # ansible-core
-      chromium
       ddcutil
       ffmpeg-full
       gimp
-      libreoffice-stable
       slack
       # Overrides tio version as they haven't had a release in a while
       (tio.overrideAttrs (oldAttrs: {
