@@ -4,11 +4,9 @@
     environment.systemPackages = with pkgs; [
       brightnessctl
       grimblast
-      imagemagick
       imv
       libsForQt5.qt5ct
       mpv
-      nodejs
       pavucontrol
       wl-clipboard
     ];
