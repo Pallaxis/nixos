@@ -12,8 +12,8 @@ Scope {
 
   property bool showVolume: false
   property bool showBrightness: false
-  property real volumeValue: 0
-  property bool volumeMuted: false
+  readonly property real volumeValue: Pipewire.defaultAudioSink?.audio?.volume ?? 0
+  readonly property bool volumeMuted: Pipewire.defaultAudioSink?.audio?.muted ?? false
   property real brightnessValue: 0
   property real maxBrightness: 1
   property bool _brightnessReady: false
@@ -27,13 +27,11 @@ Scope {
     target: Pipewire.defaultAudioSink?.audio ?? null
 
     function onVolumeChanged() {
-      root.volumeValue = Pipewire.defaultAudioSink.audio.volume;
       root.showVolume = true;
       volumeHideTimer.restart();
     }
 
     function onMutedChanged() {
-      root.volumeMuted = Pipewire.defaultAudioSink.audio.muted;
       root.showVolume = true;
       volumeHideTimer.restart();
     }
@@ -179,7 +177,7 @@ Scope {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.margins: 2
-                height: Math.max(0, (parent.height - 4) * Math.max(0, Math.min(1, root.volumeMuted ? 0 : root.volumeValue)))
+                height: Math.max(0, (parent.height - 4) * Math.max(0, Math.min(1, root.volumeValue)))
                 radius: 3
                 color: root.volumeMuted ? root.theme.textMuted : root.theme.accentPrimary
 
