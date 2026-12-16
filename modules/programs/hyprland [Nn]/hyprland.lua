@@ -324,10 +324,10 @@ hl.bind("SUPER + SHIFT + S", hl.dsp.window.move({ workspace = "special", follow 
 hl.bind("SUPER + S", hl.dsp.workspace.toggle_special({ "special" }), { description = "Toggle special workspace" })
 -- hl.bind("SUPER + D", hl.dsp.layout("togglesplit"), { description = "Toggle layout" }) -- requires preserve_split to be set
 
-hl.bind("SUPER + SHIFT + H", hl.dsp.window.resize({ x = -30, y = 0 }), { repeating = true })
-hl.bind("SUPER + SHIFT + J", hl.dsp.window.resize({ x = 0, y = 30 }), { repeating = true })
-hl.bind("SUPER + SHIFT + K", hl.dsp.window.resize({ x = 0, y = -0 }), { repeating = true })
-hl.bind("SUPER + SHIFT + L", hl.dsp.window.resize({ x = 30, y = 0 }), { repeating = true })
+hl.bind("SUPER + SHIFT + H", hl.dsp.window.resize({ x = -30, y = 0, relative = true }), { repeating = true })
+hl.bind("SUPER + SHIFT + J", hl.dsp.window.resize({ x = 0, y = 30, relative = true }), { repeating = true })
+hl.bind("SUPER + SHIFT + K", hl.dsp.window.resize({ x = 0, y = -30, relative = true }), { repeating = true })
+hl.bind("SUPER + SHIFT + L", hl.dsp.window.resize({ x = 30, y = 0, relative = true }), { repeating = true })
 
 hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("brightness increase_brightness"), { repeating = true, description = "Increase brightness" })
 hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightness decrease_brightness"), { repeating = true, description = "Decrease brightness" })
