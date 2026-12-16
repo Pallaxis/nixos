@@ -5,7 +5,6 @@
       age
       fd
       file
-      fzf
       gdu
       git
       glib
