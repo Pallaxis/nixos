@@ -48,3 +48,12 @@ To trace an editor setting, start with the host's user module. It imports Henry'
 | The shared Btrfs disk layout | [Disko layout](modules/factory/disko%20%5BN%5D/btrfs-luks.nix) |
 
 When adapting a desktop host for another user, check the login name in [Hyprland autologin](modules/programs/hyprland%20%5BNn%5D/autologin.nix). For secret-backed services, configure your own SOPS recipients and keep private age keys outside the checkout. [Encrypted secrets](secrets) · [Recipient rules](.sops.yaml)
+
+## Restoring Vaultwarden on homelab
+
+Henry's daily Restic job creates a private `vaultwarden.tar` using [Vaultwarden's SQLite backup procedure](https://github.com/dani-garcia/vaultwarden/wiki/Backing-up-your-vault). It includes the database, attachments, Sends, configuration and signing keys when present. The export uses homelab's passwordless sudo to run as `vaultwarden` and must fit in Henry's runtime directory.
+
+1. As Henry, run `restic snapshots --host homelab`, then `restic ls SNAPSHOT_ID | grep vaultwarden.tar`. Choose a snapshot containing the archive and use the exact path it lists.
+2. In a private recovery directory, run `umask 077`, then `restic dump SNAPSHOT_ID /run/user/1000/restic-backups-remoteBackup/vaultwarden.tar > vaultwarden.tar`, adjusting the path as needed. Extract with `tar -xf vaultwarden.tar` and check that `sqlite3 db.sqlite3 'PRAGMA integrity_check;'` returns `ok`.
+3. Stop `vaultwarden.service`. Move the existing `/var/lib/vaultwarden` aside for rollback. Restore the archive into a fresh directory at that path with mode `0700` and recursive ownership `vaultwarden:vaultwarden`. Never mix an old SQLite WAL or SHM file with the restored database.
+4. Start `vaultwarden.service`, verify login and an attachment download, then securely remove the temporary recovery files. Keep the rollback copy until satisfied.
