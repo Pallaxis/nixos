@@ -43,6 +43,9 @@
         hostname = resticHost;
         user = "ubuntu";
         identityFile = config.sops.secrets.restic-ssh-key.path;
+        # Use the backup key directly and keep it out of the development agent.
+        identityAgent = "none";
+        addKeysToAgent = "no";
         identitiesOnly = true;
         userKnownHostsFile = config.sops.secrets.restic-known-hosts.path;
         connectTimeout = 30;
