@@ -17,6 +17,8 @@
         default_permissions = "protected";
         permissions.protected = {
           extends = ":workspace";
+          # Linux needs direct networking to connect to the SSH agent for Git signing.
+          network.enabled = true;
           filesystem = {
             "${homeDirectory}/.ssh" = "deny";
             "${homeDirectory}/.gnupg" = "deny";
