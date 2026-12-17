@@ -6,7 +6,6 @@
     home-manager.users.henry = {
       imports = [
         inputs.self.modules.homeManager.system-desktop
-        inputs.self.modules.homeManager.opencode-skills
       ];
 
       programs.chromium.enable = true;
