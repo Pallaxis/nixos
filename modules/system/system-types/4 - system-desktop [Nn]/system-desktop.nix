@@ -26,6 +26,11 @@
       herdr
     ];
 
-    programs.github-copilot-cli.enable = true;
+    programs.github-copilot-cli = {
+      enable = true;
+      mutableSettings = true;
+      # Use the terminal’s 16 ANSI colors (Catppuccin Mocha in Foot).
+      settings.theme = "default";
+    };
   };
 }
