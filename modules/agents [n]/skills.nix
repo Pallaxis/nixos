@@ -1,9 +1,14 @@
 {
   flake.modules.homeManager.agent-skills = {lib, pkgs, ...}: let
     dependencies = [pkgs.python3 pkgs.git pkgs.openssh pkgs.libnotify];
+    skillsBin = "$HOME/.agents/bin";
   in {
     home.packages = dependencies;
-    home.sessionPath = ["$HOME/.agents/bin"];
+    home.sessionPath = [skillsBin];
+    # Existing desktop sessions can inherit a PATH from before activation.
+    programs.zsh.initContent = lib.mkAfter ''
+      path=("${skillsBin}" "''${path[@]}")
+    '';
 
     systemd.user.services.agent-skills-check = {
       Unit = {
