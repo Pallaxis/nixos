@@ -20,6 +20,7 @@
       environment
       firefox
       brave-origin
+      ssh
       agents
     ];
   };
