@@ -12,23 +12,22 @@
 
     systemd.user.services.agent-skills-check = {
       Unit = {
-        Description = "Check for upstream agent skill changes";
+        Description = "Sync approved agent skills and report pending updates";
         ConditionFileIsExecutable = "%h/.agents/bin/agent-skills";
       };
       Service = {
         Type = "oneshot";
         Environment = [
           "PATH=${lib.makeBinPath dependencies}:/run/current-system/sw/bin"
-          "GIT_TERMINAL_PROMPT=0"
           "GIT_SSH_COMMAND=ssh -o BatchMode=yes -o ConnectTimeout=15"
         ];
-        ExecStart = "%h/.agents/bin/agent-skills check --notify";
+        ExecStart = "%h/.agents/bin/agent-skills sync --notify";
         TimeoutStartSec = "10min";
       };
     };
 
     systemd.user.timers.agent-skills-check = {
-      Unit.Description = "Check for agent skill updates daily";
+      Unit.Description = "Sync approved agent skills daily";
       Timer = {
         OnCalendar = "daily";
         Persistent = true;
