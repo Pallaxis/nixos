@@ -16,13 +16,16 @@
         ConditionFileIsExecutable = "%h/.agents/bin/agent-skills";
       };
       Service = {
-        Type = "oneshot";
-        Environment = [
-          "PATH=${lib.makeBinPath dependencies}:/run/current-system/sw/bin"
-          "GIT_SSH_COMMAND=ssh -o BatchMode=yes -o ConnectTimeout=15"
-        ];
-        ExecStart = "%h/.agents/bin/agent-skills sync --notify";
-        TimeoutStartSec = "10min";
+        Type = "exec";
+        Environment = "PATH=${lib.makeBinPath dependencies}:/run/current-system/sw/bin";
+        ExecStart = pkgs.writeShellScript "agent-skills-check" ''
+          until ssh-add -T "$HOME/.ssh/id_ed25519.pub" 2>/dev/null; do
+            sleep 15m
+          done
+
+          export GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=15"
+          exec ${pkgs.coreutils}/bin/timeout 10m "$HOME/.agents/bin/agent-skills" sync --notify
+        '';
       };
     };
 
