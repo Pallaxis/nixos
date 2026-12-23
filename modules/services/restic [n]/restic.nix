@@ -63,6 +63,7 @@
           passwordFile = config.sops.secrets.restic-password.path;
           exclude = [
             ".cache/"
+            ".local/share/Steam/"
             ".local/share/Trash/"
             ".local/share/containers/"
             "downloads/"
