@@ -8,6 +8,7 @@
           pad = "5x5 center";
           term = "foot";
         };
+        bell.system = false;
       };
     };
 
