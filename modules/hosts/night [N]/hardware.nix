@@ -1,6 +1,8 @@
 {
   flake.modules.nixos.night = {
     boot.initrd.availableKernelModules = ["nvme" "xhci_pci" "ahci" "usbhid" "sd_mod"];
+    # Load NVIDIA before LUKS unlock so Plymouth can use the monitor's native resolution.
+    boot.initrd.kernelModules = ["nvidia" "nvidia_modeset" "nvidia_uvm" "nvidia_drm"];
     boot.kernelParams = [
       "nvme_core.default_ps_max_latency_us=0" # stop NVMe entering a power state it can't wake from
     ];
