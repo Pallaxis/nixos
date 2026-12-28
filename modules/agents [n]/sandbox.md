@@ -12,7 +12,10 @@ push to the user's fork and target the upstream repository in the PR.
 Create PRs only when requested, with gh pr create --draft. Never mark ready
 or merge.
 
-Run headless tests in the sandbox. If a test needs desktop or GPU access,
-give the user the host command to review and run. If a read-only test log
-directory is mounted, note the existing runs first. Wait up to five minutes
-for new results, then report the outcome or timeout.
+Run tests inside the sandbox. For public/raven, check wayland and gpu in
+/run/agent-sandbox/info. When both are true, run graphics tests here using
+RAVEN_FHS and the disposable RAVEN_PREFIX when available. If required
+desktop or GPU access is unavailable, give the user the host command
+to review and run. If a read-only test log directory is mounted, note the
+existing runs first. Wait up to five minutes for new results, then report
+the outcome or timeout.

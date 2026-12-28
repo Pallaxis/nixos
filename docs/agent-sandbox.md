@@ -23,7 +23,8 @@ In **personal** and **work**, the agent can read and edit other Git checkouts un
 the same profile, including ignored files and uncommitted changes. For example,
 an agent in `~/projects/personal/agents` can edit `~/projects/personal/nixos`.
 **Public** keeps sibling checkouts hidden.
-All three profiles hide the other two profiles.
+All three profiles hide the other two profiles. The public Raven checkout
+has [additional graphics access](#tests-that-need-desktop-or-gpu-access).
 
 The launcher discovers checkouts at startup, including those under grouping
 directories. It skips symlink aliases, invalid checkouts and repositories with
@@ -164,7 +165,34 @@ that you reviewed the change.
 
 ## Tests that need desktop or GPU access
 
-Run headless tests in the sandbox. If a test needs the desktop or GPU,
+Only `~/projects/public/raven` gets direct graphics access. The launcher
+matches the physical checkout path, so replacing the repo at that path
+grants the replacement the same permissions. Remove `ravenCheckout` from
+the launcher settings to disable the exception.
+
+Launch the CLI from your Wayland session. Check `wayland` and `gpu` in
+`/run/agent-sandbox/info` before testing. These indicate mounts, not a
+successful driver probe. All processes in this checkout can talk to your
+actual compositor and GPU driver. They may be able to read clipboard data
+or capture desktop content depending on compositor policy. The launcher
+does not mount the session bus, host input devices or X11 socket.
+
+The launcher exposes the existing Raven FHS wrapper through `RAVEN_FHS`.
+It mounts `~/.local/share/raven/shadow-warrior-2` at `/prefix` with a
+temporary writable overlay. The game and agent can read the original
+prefix, including saves. Prefix changes disappear when the session ends.
+Save diagnostic logs in the checkout. The normal public network, shared
+Codex login, signing and GitHub proxy settings still apply.
+
+From a fresh Raven sandbox, check Vulkan and run the checkout build with
+
+```bash
+"$RAVEN_FHS" "$VULKANINFO" --summary
+"$RAVEN_FHS" "$PWD/build/runtime/raven" --run-process --execution=native --desktop=wayland \
+  "$RAVEN_PREFIX/drive_c/Games/Shadow Warrior 2/ShadowWarrior2.exe"
+```
+
+For other checkouts, run headless tests in the sandbox. If a test needs the desktop or GPU,
 review the command and build before running it on the host. If the checkout
 has a read-only log mount, the agent can inspect the results there. Check
 `extraMounts` in `/run/agent-sandbox/info` for the path.

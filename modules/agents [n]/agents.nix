@@ -101,6 +101,8 @@
     settings = pkgs.writeText "agent-sandbox.json" (builtins.toJSON {
       inherit homeDirectory username profiles extraMounts promptFree gitConfig;
       state = "${config.xdg.stateHome}/agent-sandbox";
+      ravenCheckout = "public/raven";
+      vulkaninfo = "${pkgs.vulkan-tools}/bin/vulkaninfo";
       inherit proxyProfiles;
       proxyStart = pkgs.writeShellScript "github-relay" (builtins.readFile ./proxy_client.sh);
       proxyPath = "${lib.makeBinPath [proxyGh pkgs.git pkgs.socat pkgs.coreutils]}:${clientPath}";

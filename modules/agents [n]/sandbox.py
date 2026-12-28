@@ -202,6 +202,54 @@ def run_sandbox(cfg, args, env, fds, isolated):
                 child.wait()
 
 
+def raven_access(cfg, project, runtime, mounts, args, env, info):
+    if project.parts[0] != "public" or str(project) != cfg.get("ravenCheckout"):
+        return
+
+    # Only the selected compositor socket, never the host runtime directory.
+    display = os.environ.get("WAYLAND_DISPLAY")
+    if display:
+        source = runtime / display
+        if (source.parent == runtime and re.fullmatch(r"wayland-[0-9]+", source.name)
+                and not source.is_symlink() and source.is_socket() and source.stat().st_uid == os.getuid()):
+            args += ["--ro-bind", source, runtime / "wayland-0"]
+            env["WAYLAND_DISPLAY"] = "wayland-0"
+            info["wayland"] = True
+
+    # Render nodes and NVIDIA userspace devices only. Do not expose KMS cards or input.
+    devices = [*Path("/dev/dri").glob("renderD[0-9]*"), *Path("/dev").glob("nvidia[0-9]*")]
+    devices = [node for node in devices if re.fullmatch(r"(renderD|nvidia)[0-9]+", node.name)
+               and node.is_char_device() and not node.is_symlink()]
+    if devices and Path("/run/opengl-driver").is_dir():
+        for node in devices:
+            args += ["--dev-bind", node, node]
+        if any(node.name.startswith("nvidia") for node in devices):
+            for node in ("/dev/nvidiactl", "/dev/nvidia-modeset", "/dev/nvidia-uvm"):
+                if Path(node).is_char_device():
+                    args += ["--dev-bind", node, node]
+        for path in ("/run/opengl-driver", "/run/opengl-driver-32", "/sys/devices",
+                     "/sys/dev/char", "/sys/class/drm", "/sys/bus/pci", "/sys/module/nvidia"):
+            args += ["--ro-bind-try", path, path]
+        env["VULKANINFO"] = cfg["vulkaninfo"]
+        info["gpu"] = True
+
+    host = Path(cfg["homeDirectory"])
+    prefix = host / ".local/share/raven/shadow-warrior-2"
+    if prefix.is_dir():
+        require(prefix.resolve() == prefix, "Unexpected Raven prefix symlink")
+        check_mounts(prefix, mounts)
+        args += ["--overlay-src", prefix, "--tmp-overlay", "/prefix"]
+        env["RAVEN_PREFIX"] = "/prefix"
+    fhs = host / ".local/opt/raven-nightly/nixos-env/bin/raven-fhs"
+    if fhs.is_file():
+        resolved = fhs.resolve(strict=True)
+        if resolved.is_relative_to("/nix/store"):
+            env["RAVEN_FHS"] = str(resolved)
+        elif resolved == fhs:
+            args += ["--ro-bind", fhs, RUN / "raven-fhs"]
+            env["RAVEN_FHS"] = str(RUN / "raven-fhs")
+
+
 def launch(cfg, tool, argv):
     mounts = set(mount_points())
     root, project, gitdir, common, protected = discover(cfg, mounts)
@@ -261,6 +309,7 @@ def launch(cfg, tool, argv):
         "--symlink", "/run/current-system/sw/bin/env", "/usr/bin/env",
         "--ro-bind", cfg["gitConfig"], "/etc/gitconfig",
     ]
+    raven_access(cfg, project, runtime, mounts, args, env, info)
     if proxy:
         env["PATH"] = cfg["proxyPath"]
         env["GIT_CONFIG_GLOBAL"] = str(RUN / "proxy.gitconfig")

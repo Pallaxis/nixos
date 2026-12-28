@@ -37,6 +37,82 @@ jq --arg home "$home" '
   .extraMounts={"work/main":[{"source":($home+"/logs"),"target":"/run/agent-sandbox/test-logs"}]}
 ' "$settings" > "$home/config"
 jq '.commands.codex=.shell' "$home/config" > "$home/shell"
+# Exercise the packaged launcher's graphics exception without host graphics.
+"$python" -IB - "$script" "$home/config" <<'PY'
+import json
+import os
+from pathlib import Path
+import runpy
+import socket
+import subprocess
+import sys
+import tempfile
+from unittest.mock import patch
+
+raven_access = runpy.run_path(sys.argv[1])["raven_access"]
+
+
+def check(home, cfg):
+    cfg["homeDirectory"] = str(home)
+    cfg.setdefault("ravenCheckout", "public/raven")
+    runtime = home / "runtime"
+    runtime.mkdir()
+    prefix = home / ".local/share/raven/shadow-warrior-2"
+    prefix.mkdir(parents=True)
+    save = prefix / "save"
+    save.write_text("original")
+    fhs = home / ".local/opt/raven-nightly/nixos-env/bin/raven-fhs"
+    fhs.parent.mkdir(parents=True)
+    fhs.touch()
+
+    def access(project):
+        args, env, info = [], {}, {}
+        raven_access(cfg, Path(project), runtime, set(), args, env, info)
+        return args, env, info
+
+    for project in ("personal/raven", "work/raven", "public/raven-other", "public/raven/sub"):
+        assert access(project) == ([], {}, {})
+
+    # Only inspect the command here. Never bind a real GPU during this test.
+    fake = [Path("/dev/dri/renderD128"), Path("/dev/nvidia0"), Path("/dev/nvidia0-other")]
+    with (patch.object(Path, "glob", side_effect=[fake[:1], fake[1:]]),
+          patch.object(Path, "is_char_device", return_value=True),
+          patch.object(Path, "is_dir", return_value=True),
+          patch.object(Path, "is_symlink", return_value=False)):
+        args, env, info = access("public/raven")
+        devices = {str(args[i + 1]) for i, flag in enumerate(args) if flag == "--dev-bind"}
+        assert devices == {"/dev/dri/renderD128", "/dev/nvidia0", "/dev/nvidiactl",
+                           "/dev/nvidia-uvm", "/dev/nvidia-modeset"}
+        assert info["gpu"] and env["VULKANINFO"] == cfg["vulkaninfo"]
+
+    with socket.socket(socket.AF_UNIX) as display, patch.object(Path, "is_char_device", return_value=False):
+        display.bind(str(runtime / "wayland-1"))
+        display.listen()
+        os.environ["WAYLAND_DISPLAY"] = str(runtime / "wayland-1")
+        mounts, env, info = access("public/raven")
+        assert info.get("wayland") and "--dev-bind" not in mounts
+        subprocess.run([
+            cfg["bwrap"], "--unshare-all", "--die-with-parent", "--dev", "/dev",
+            "--ro-bind", "/nix/store", "/nix/store", "--tmpfs", "/tmp", *mounts,
+            "--", cfg["shell"], "-euc", """
+                test -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY"
+                test ! -e "$XDG_RUNTIME_DIR/wayland-1"
+                test -f "$RAVEN_FHS"
+                test "$( < "$RAVEN_PREFIX/save" )" = original
+                echo modified > "$RAVEN_PREFIX/save"
+                test "$( < "$RAVEN_PREFIX/save" )" = modified
+            """], env=dict(env, XDG_RUNTIME_DIR=str(runtime)), check=True)
+        assert save.read_text() == "original"
+        (runtime / "wayland-2").symlink_to(runtime / "wayland-1")
+        for invalid in ("wayland-2", "bus", "../wayland-1", "/tmp/wayland-1"):
+            os.environ["WAYLAND_DISPLAY"] = invalid
+            assert "WAYLAND_DISPLAY" not in access("public/raven")[1]
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    check(Path(tmp), json.loads(Path(sys.argv[2]).read_text()))
+print("PASS  Raven checkout scope, Wayland socket and disposable game prefix")
+PY
 timeout 30 "$python" -IB "$root/scripts/agent-sandbox/test_codex_auth.py" "$raw_codex"
 probe() { "$python" -I "$script" "$home/shell" codex -euc "$1"; }
 refuse() { if "$@" > /dev/null 2>&1; then echo "Unexpected success: $*" >&2; exit 1; fi; }
