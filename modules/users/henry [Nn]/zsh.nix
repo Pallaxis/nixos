@@ -171,6 +171,7 @@
               [[ -d "$directory" && ! "$PATH" =~ (^|:)$directory(:|$) ]] && PATH="$directory:$PATH"
             done
           }
+          add_paths "$HOME/.local/bin"
           # xdg-open wrapper
           open() {
             (
