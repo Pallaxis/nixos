@@ -277,7 +277,8 @@
 
         # Git
         gst = "git status";
-        gl = "git log --oneline --decorate --graph ${pretty}";
+        # Leave five rows for the prompt and subsequent commands after quitting less.
+        gl = "LESS_LINES=-5 git log --oneline --decorate --graph ${pretty}";
         gla = "git log --oneline --decorate --graph --all ${pretty}";
         ga = "git add";
         gd = "git diff";
