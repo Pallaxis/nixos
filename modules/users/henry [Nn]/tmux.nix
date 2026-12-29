@@ -12,6 +12,7 @@
         # General settings
         set -g prefix C-s
         set -g mouse on
+        set -gw automatic-rename-format '#{?@agent_label,#{@agent_label},#{?pane_in_mode,[tmux],#{pane_current_command}}}#{?pane_dead,[dead],}'
         set -g exit-empty off
         set -g base-index 1
         set-window-option -g pane-base-index 1
