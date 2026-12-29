@@ -28,3 +28,7 @@ the outcome or timeout.
 When asked to open a web link in the host browser, run `open-url URL`.
 Direct GitHub pull request links open automatically. Other HTTP(S) links
 require desktop confirmation. Do not retry a denied request.
+
+For a browser preview, save the image directly under /mnt/data and run
+`open-url sandbox:/mnt/data/diagram.png` in the same session. The user must
+approve the preview. Use PNG, JPEG, GIF, WebP or SVG up to 16 MiB.
