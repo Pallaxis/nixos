@@ -1,5 +1,6 @@
 """Build the Bubblewrap command on the host. Never run a CLI as a fallback."""
 
+import base64
 from contextlib import ExitStack
 import hashlib
 import html
@@ -10,6 +11,7 @@ import re
 import select
 import signal
 import socket
+import stat
 import subprocess
 import sys
 import tempfile
@@ -143,6 +145,26 @@ def protected_paths(cfg, root, directory, common):
 
 PR_LINK = re.compile(r"https://github\.com/[A-Za-z0-9-]+/(?!\.{1,2}/)[A-Za-z0-9_.-]+/pull/[1-9][0-9]*/?")
 URL_SOCKET = RUN / "open-url.sock"
+IMAGE_DIR = Path("/mnt/data")
+IMAGE = re.compile(r"sandbox:/mnt/data/([A-Za-z0-9_-][A-Za-z0-9_. -]{0,200}\.(png|jpg|jpeg|webp|gif|svg))", re.I | re.ASCII)
+IMAGE_LIMIT = 16 * 1024 * 1024
+CHUNK = 65536
+
+
+def confirm(cfg, source, label, url):
+    result = subprocess.run([
+        cfg["notifySend"], "--transient", "--expire-time=30000",
+        "--action=default=Open", "--action=deny=Deny", "--",
+        f"{html.escape(source)} — Open {html.escape(label)}?",
+        "Middle-click to open. Dismiss to deny.\n" + html.escape(url),
+    ], stdout=subprocess.PIPE, timeout=32)
+    return result.returncode == 0 and result.stdout.strip() == b"default"
+
+
+def launch_browser(cfg, url):
+    return subprocess.run(
+        [cfg["xdgOpen"], url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10
+    ).returncode == 0
 
 
 def open_url(cfg, source, url):
@@ -153,21 +175,38 @@ def open_url(cfg, source, url):
             or parsed.username is not None or parsed.port == 0
             or not re.fullmatch(r"[a-z0-9_.:-]+", parsed.hostname)):
         return False
-    if not PR_LINK.fullmatch(url):
-        result = subprocess.run([
-            cfg["notifySend"], "--transient", "--expire-time=30000",
-            "--action=default=Open", "--action=deny=Deny", "--",
-            f"{html.escape(source)} — Open {parsed.hostname}?",
-            "Middle-click to open. Dismiss to deny.\n" + html.escape(url),
-        ], stdout=subprocess.PIPE, timeout=32)
-        if result.returncode or result.stdout.strip() != b"default":
-            return False
-    return subprocess.run(
-        [cfg["xdgOpen"], url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10
-    ).returncode == 0
+    if not PR_LINK.fullmatch(url) and not confirm(cfg, source, parsed.hostname, url):
+        return False
+    return launch_browser(cfg, url)
 
 
-def serve_urls(listener, cfg, source):
+def preview_image(cfg, source, match, client, directory):
+    # Only the sandbox resolves the file. Treat every packet as untrusted.
+    data = bytearray()
+    deadline = time.monotonic() + 5
+    while True:
+        require(time.monotonic() < deadline, "Image transfer timed out")
+        packet = client.recv(CHUNK + 1)
+        if not packet:
+            break
+        require(len(packet) <= CHUNK and len(data) + len(packet) <= IMAGE_LIMIT, "Image too large")
+        data.extend(packet)
+    if not data or not confirm(cfg, source, match[1], match[0]):
+        return False
+    ext = match[2].lower()
+    mime = {"svg": "svg+xml", "jpg": "jpeg"}.get(ext, ext)
+    # Keep SVG in an image context. Never open sandbox markup as a document.
+    with tempfile.NamedTemporaryFile(dir=directory, suffix=".html", delete=False) as page:
+        page.write(f"""<!doctype html><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:">
+<title>{html.escape(match[1])}</title>
+<img src="data:image/{mime};base64,""".encode())
+        page.write(base64.b64encode(data))
+        page.write(b'">')
+    return launch_browser(cfg, Path(page.name).as_uri())
+
+
+def serve_urls(listener, cfg, source, directory):
     while True:
         try:
             client, _ = listener.accept()
@@ -177,7 +216,12 @@ def serve_urls(listener, cfg, source):
             try:
                 client.settimeout(2)
                 url = client.recv(4097).decode("ascii")
-                client.sendall(b"ok" if open_url(cfg, source, url) else b"denied")
+                image = IMAGE.fullmatch(url)
+                if image:
+                    allowed = preview_image(cfg, source, image, client, directory)
+                else:
+                    allowed = open_url(cfg, source, url)
+                client.sendall(b"ok" if allowed else b"denied")
             except (OSError, ValueError, subprocess.TimeoutExpired):
                 pass
         time.sleep(1)
@@ -189,7 +233,19 @@ def request_url(argv):
     with socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET) as client:
         client.settimeout(45)
         client.connect(str(URL_SOCKET))
+        image = IMAGE.fullmatch(argv[0])
+        if argv[0].startswith("sandbox:") and not image:
+            sys.exit("Expected a PNG, JPEG, GIF, WebP or SVG directly under sandbox:/mnt/data/")
         client.sendall(argv[0].encode())
+        if image:
+            fd = os.open(IMAGE_DIR / image[1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+            with os.fdopen(fd, "rb") as file:
+                require(stat.S_ISREG(os.fstat(fd).st_mode), "Expected a regular image file")
+                data = file.read(IMAGE_LIMIT + 1)
+            require(0 < len(data) <= IMAGE_LIMIT, "Expected a nonempty image up to 16 MiB")
+            for offset in range(0, len(data), CHUNK):
+                client.sendall(data[offset:offset + CHUNK])
+            client.shutdown(socket.SHUT_WR)
         if client.recv(16) != b"ok":
             sys.exit("Link denied or browser unavailable.")
 
@@ -206,7 +262,7 @@ def run_sandbox(cfg, args, env, fds, isolated, source=None):
             listener.bind(path)
             listener.listen(1)
             args[1:1] = ["--ro-bind", path, URL_SOCKET]
-            threading.Thread(target=serve_urls, args=(listener, cfg, source), daemon=True).start()
+            threading.Thread(target=serve_urls, args=(listener, cfg, source, directory), daemon=True).start()
 
         def pipe():
             reader, writer = os.pipe()

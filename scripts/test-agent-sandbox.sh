@@ -84,6 +84,47 @@ check_proxy_launch()
 print("PASS  Proxy launch without browser access")
 
 
+def check_images():
+    import base64
+    import threading
+    from urllib.parse import urlsplit
+
+    cfg = {"notifySend": "notify-send", "xdgOpen": "xdg-open"}
+    url = "sandbox:/mnt/data/555-A-J.png"
+    for invalid in ("../host.png", "file.html", "nested/file.png", "%2e%2e/file.svg"):
+        assert not launcher["IMAGE"].fullmatch("sandbox:/mnt/data/" + invalid)
+    with tempfile.TemporaryDirectory() as tmp, socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET) as listener:
+        root = Path(tmp)
+        path = root / "url"
+        listener.bind(str(path))
+        listener.listen()
+        data = os.urandom(71569)
+        (root / "555-A-J.png").write_bytes(data)
+        threading.Thread(target=launcher["serve_urls"], args=(listener, cfg, "codex", tmp), daemon=True).start()
+        request = launcher["request_url"]
+        with patch.dict(request.__globals__, URL_SOCKET=path, IMAGE_DIR=root), patch("subprocess.run") as run:
+            run.return_value.returncode = 0
+            run.return_value.stdout = b"deny"
+            try:
+                request([url])
+            except SystemExit:
+                pass
+            else:
+                raise AssertionError("Denied image opened")
+            assert run.call_count == 1 and not list(root.glob("*.html"))
+            run.return_value.stdout = b"default"
+            request([url])
+            command, uri = run.call_args.args[0]
+            assert command == "xdg-open" and uri.startswith(root.as_uri() + "/")
+            page = Path(urlsplit(uri).path).read_bytes()
+            assert b"data:image/png;base64," + base64.b64encode(data) in page
+            assert b"default-src 'none'" in page
+
+
+check_images()
+print("PASS  Sandbox image approval, path restrictions and multi-packet browser preview")
+
+
 def check_links():
     cfg = {"notifySend": "notify-send", "xdgOpen": "xdg-open"}
     pr = "https://github.com/example/repo/pull/42"

@@ -35,6 +35,17 @@ nested mounts. Files outside checkouts and other projects' extra mounts stay
 hidden. Run `jq .writableSiblingCheckouts /run/agent-sandbox/info` inside the sandbox
 to see the list. Restart the CLI to pick up new repositories.
 
+## Preview an image in the host browser
+
+In the session that created the image, run `open-url sandbox:/mnt/data/diagram.png`.
+Approve the desktop prompt to open the preview. The terminal does not need
+a system-wide handler for `sandbox:` links.
+
+Use a regular PNG, JPEG, GIF, WebP or SVG file up to 16 MiB directly under
+`/mnt/data`. The sandbox sends the image bytes to the host. The launcher
+embeds them in a private HTML page and removes the page when the session
+ends. Save a copy in the checkout if you need it later.
+
 ## GitHub access
 
 Git and `gh` send placeholder credentials to a local relay. The relay
