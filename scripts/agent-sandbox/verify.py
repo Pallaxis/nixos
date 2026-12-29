@@ -26,11 +26,14 @@ def verify(profile, tool, server):
     receipt = secrets.token_hex(16)
     server.receipt = receipt
     case = dict(home=str(home), namespaces=namespaces, profiles=profiles, profile=profile,
-                online=tun or profile == "work",
+                online=tun, proxy=not raw,
                 tool=name, binary=binaries[name], port=server.server_address[1], receipt=receipt)
     (fixture / "case.json").write_text(json.dumps(case))
     config = json.loads((home / "config").read_text())
     config["promptFree"] = not raw
+    if not raw:
+        config["proxyProfiles"] = production_profiles
+        config["proxyRuntime"] = str(home / "proxies")
     config["opencodeConfig"] = str(fixture / "empty.json")
     config["commands"][name] = config["shell"] if raw else "/run/test/provider.py"
     config["extraMounts"] = {f"{profile}/acceptance": [
@@ -66,7 +69,8 @@ def verify(profile, tool, server):
 
 
 home = Path(sys.argv[1])
-launcher, raw_codex = sys.argv[2:]
+launcher, raw_codex, settings = sys.argv[2:]
+production_profiles = json.loads(Path(settings).read_text())["proxyProfiles"]
 config = json.loads((home / "config").read_text())
 profiles = config["profiles"]
 if set(profiles) != {"personal", "work", "public"}:
@@ -85,7 +89,15 @@ for source in ("probe.py", "provider.py"):
 (home / ".agents/bin/host-only").touch()
 (home / ".agents/skills/example").mkdir(parents=True)
 (home / ".agents/skills/example/SKILL.md").touch()
+listeners = []
 for profile in profiles:
+    service = home / "proxies" / ("github-proxy-" + profile)
+    service.mkdir(parents=True)
+    (service / "public.pem").write_text(profile)
+    listener = socket.socket(socket.AF_UNIX)
+    listener.bind(str(service / "socket"))
+    listener.listen(64)
+    listeners.append(listener)
     group = home / "projects" / profile
     checkout = group / "acceptance"
     subprocess.run(["git", "init", "-q", str(checkout)], check=True)
@@ -108,7 +120,7 @@ with (socketserver.TCPServer(("127.0.0.1", 0), Listener) as server,
     for tool in ("shell", "codex", "copilot", "opencode"):
         for profile in profiles:
             label = f"{tool:10} {profile:10}"
-            if not tun and profile != "work":
+            if not tun:
                 label += " (offline)"
             try:
                 verify(profile, tool, server)

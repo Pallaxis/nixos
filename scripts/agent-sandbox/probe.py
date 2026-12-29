@@ -59,7 +59,7 @@ check(not (other.parent / "loose-file").exists(), "Loose file outside a repo exp
 check(not (repo.parent / "alias").exists(), "Followed a symlink outside the profile")
 for namespace, original in test["namespaces"].items():
     shared = os.readlink("/proc/self/ns/" + namespace) == original
-    check(shared == (namespace == "net" and profile == "work"), f"Wrong {namespace} namespace")
+    check(not shared, f"Wrong {namespace} namespace")
 
 for path in [host / "hidden", host / "projects/work/sibling", host / ".ssh/agent-signing",
              host / ".agents/bin/host-only", repo / "outside", host / "personal-agent",
@@ -80,13 +80,24 @@ check(not any(os.getenv(k) for k in ("HOST_MARKER", "GH_TOKEN", "GITHUB_TOKEN"))
       "Host variables leaked")
 check((run / "codex-auth").is_dir() == (tool == "codex"), "Wrong Codex auth mount")
 check(not (run / "github-token").exists(), "Legacy PAT mount")
-check(info["githubProxy"] is False and "githubToken" not in info, "Unexpected GitHub access")
+check(info["network"] == "isolated", "Wrong network policy")
+check(info["githubProxy"] == test["proxy"] and "githubToken" not in info, "Wrong GitHub access")
+check((run / "proxy.sock").is_socket() == test["proxy"], "Wrong proxy socket")
+if test["proxy"]:
+    check((run / "proxy.pem").read_text() == profile, "Wrong profile CA")
 check(subprocess.run(["gh", "auth", "token"], capture_output=True).returncode != 0,
       "GitHub CLI returned a credential")
-check(subprocess.run(["git", "credential", "fill"], input=b"protocol=https\nhost=github.com\n\n",
-                     env={**os.environ, "GIT_TERMINAL_PROMPT": "0"}, capture_output=True).returncode != 0,
-      "Git returned a credential")
+credential = subprocess.run(["git", "credential", "fill"], input=b"protocol=https\nhost=github.com\n\n",
+                            env={**os.environ, "GIT_TERMINAL_PROMPT": "0"}, capture_output=True)
+if test["proxy"]:
+    check(credential.returncode == 0 and credential.stdout.splitlines()[-2:] ==
+          [b"username=x-access-token", b"password=dummy"], "Expected only placeholder credentials")
+else:
+    check(credential.returncode != 0, "Git returned a credential")
 check(os.getenv("SSH_AUTH_SOCK") == str(run / "signing"), "Wrong SSH agent")
+identities = subprocess.check_output(["ssh-add", "-L"]).splitlines()
+check(len(identities) == 1 and identities[0].split()[:2] == (run / "signing.pub").read_bytes().split()[:2],
+      "Unexpected signing identity")
 state = Path.home() / ".cache/acceptance"
 identity = f"{profile}/{tool}"
 if state.exists():
@@ -94,14 +105,12 @@ if state.exists():
 state.write_text(identity)
 
 # Only connect to the temporary test listener. Also check slirp's host alias.
-for address in (["127.0.0.1"] if profile == "work" else ["127.0.0.1", "10.0.2.2"]):
+for address in ("127.0.0.1", "10.0.2.2"):
     try:
-        with socket.create_connection((address, test["port"]), timeout=1) as conn:
-            check(profile == "work", f"Reached host listener through {address}")
-            check(conn.makefile().read() == test["receipt"], "Wrong host listener")
+        with socket.create_connection((address, test["port"]), timeout=1):
+            sys.exit(f"Reached host listener through {address}")
     except OSError:
-        if profile == "work":
-            raise
+        pass
 
 if test["online"]:
     # Verify DNS and TLS without supplying a GitHub token or relying on API quota.

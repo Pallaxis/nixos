@@ -343,11 +343,10 @@ def launch(cfg, tool, argv):
     signed = not signing_missing
     extras = cfg["extraMounts"].get(str(project), [])
     proxy = profile in cfg.get("proxyProfiles", [])
-    isolated = proxy or profile != "work"
     info = {
         "project": str(project), "checkout": str(root), "profile": profile, "tool": tool,
         "gitCommonDir": str(common), "writableSiblingCheckouts": list(map(str, siblings)),
-        "network": "isolated" if isolated else "host", "nixDaemon": True,
+        "network": "isolated", "nixDaemon": True,
         "signingMissing": signing_missing,
         "signingSocket": signed, "githubProxy": False, "wayland": False, "gpu": False,
         "extraMounts": [{"target": m["target"], "readOnly": m.get("readOnly", True)} for m in extras],
@@ -487,10 +486,7 @@ def launch(cfg, tool, argv):
     data("/etc/passwd", f"{env['USER']}:x:{uid}:{os.getgid()}::{HOME}:{env['SHELL']}\n")
     data("/etc/group", f"users:x:{os.getgid()}:\n")
     data("/etc/nix/nix.conf", "experimental-features = nix-command flakes\n")
-    if isolated:
-        data("/etc/resolv.conf", "nameserver 10.0.2.3\n")
-    else:
-        args += ["--ro-bind", "/etc/resolv.conf", "/etc/resolv.conf"]
+    data("/etc/resolv.conf", "nameserver 10.0.2.3\n")
     args += ["--"]
     if proxy:
         args.append(cfg["proxyStart"])
@@ -500,7 +496,7 @@ def launch(cfg, tool, argv):
     source = f"{tool} ({ascii(str(project))[1:-1]})"
     pane = os.environ.get("TMUX_PANE")
     if not (pane and os.environ.get("TMUX") and sys.stdin.isatty()):
-        return run_sandbox(cfg, args, env, fds, isolated, source)
+        return run_sandbox(cfg, args, env, fds, True, source)
 
     def label(*options):
         try:
@@ -512,7 +508,7 @@ def launch(cfg, tool, argv):
     name = profile if tool == "codex" else "".join(c if c.isprintable() else "?" for c in root.name)
     label("@agent_label", f"{name} - {tool}")
     try:
-        return run_sandbox(cfg, args, env, fds, isolated, source)
+        return run_sandbox(cfg, args, env, fds, True, source)
     finally:
         label("-u", "@agent_label")
 

@@ -36,6 +36,21 @@ jq --arg home "$home" '
   .proxyProfiles=[] | .promptFree=false |
   .extraMounts={"work/main":[{"source":($home+"/logs"),"target":"/run/agent-sandbox/test-logs"}]}
 ' "$settings" > "$home/config"
+network_mode=online
+if [[ ! -c /dev/net/tun ]]; then
+    network_mode=offline
+    # Simulate the readiness handshake only. Bubblewrap still isolates the network.
+    cat > "$home/ready" <<'PY'
+#!/usr/bin/env python3
+import os, sys
+fds = dict(arg.split("=") for arg in sys.argv if "=" in arg)
+os.write(int(fds["--ready-fd"]), b"1")
+os.read(int(fds["--exit-fd"]), 1)
+PY
+    chmod +x "$home/ready"
+    jq --arg helper "$home/ready" '.slirp=$helper' "$home/config" > "$home/offline"
+    mv "$home/offline" "$home/config"
+fi
 jq '.commands.codex=.shell' "$home/config" > "$home/shell"
 # Exercise the packaged launcher's graphics exception without host graphics.
 "$python" -IB - "$script" "$home/config" <<'PY'
@@ -209,7 +224,7 @@ codex_network() {
         fi
     ' bash "$2"
 }
-codex_network "$home/config" online
+codex_network "$home/config" "$network_mode"
 # Copilot probes gh for a model login. No repository credential is available.
 jq '.commands.copilot=.shell' "$home/config" > "$home/copilot-shell"
 "$python" -I "$script" "$home/copilot-shell" copilot -euc '
@@ -227,7 +242,7 @@ GIT_WORK_TREE=/ GH_TOKEN=wrong HOST_MARKER=hidden probe '
     test "$SSH_AUTH_SOCK" = /run/agent-sandbox/signing
     test "$BROWSER" = open-url && command -v "$BROWSER" >/dev/null || exit 1
     if gh auth token >/dev/null 2>&1; then exit 1; fi
-    test "$(jq -r .network /run/agent-sandbox/info)" = host
+    test "$(jq -r .network /run/agent-sandbox/info)" = isolated
     test -d /run/agent-sandbox/test-logs
     if touch /run/agent-sandbox/test-logs/foo 2>/dev/null; then exit 1; fi
     if echo foo 2>/dev/null >> /run/agent-sandbox/info; then exit 1; fi
@@ -343,19 +358,9 @@ PY
     probe 'getent hosts github.com'
 else
     echo "No TUN device. Checking that failed networking blocks launch."
-    refuse probe 'touch should-not-run'
+    jq --slurpfile cfg "$settings" '.slirp=$cfg[0].slirp' "$home/shell" > "$home/real-network"
+    refuse "$python" -I "$script" "$home/real-network" codex -c 'touch should-not-run'
     test ! -e should-not-run
-    # Simulate the readiness handshake only. Bubblewrap still isolates the network.
-    cat > "$home/ready" <<'PY'
-#!/usr/bin/env python3
-import os, sys
-fds = dict(arg.split("=") for arg in sys.argv if "=" in arg)
-os.write(int(fds["--ready-fd"]), b"1")
-os.read(int(fds["--exit-fd"]), 1)
-PY
-    chmod +x "$home/ready"
-    jq --arg helper "$home/ready" '.slirp=$helper' "$home/shell" > "$home/offline"
-    isolated_config="$home/offline"
 fi
 for color in truecolor 24bit; do
     COLORTERM="$color" "$python" -I "$script" "$isolated_config" codex -euc 'printf "%s\n" "$COLORTERM"' | grep -Fxq "$color"
@@ -419,12 +424,7 @@ PY
 for profile in personal public; do
     cd "$home/projects/$profile/example"
     check_zoom "$isolated_config" "$profile"
-    if [[ -c /dev/net/tun ]]; then
-        codex_network "$home/config" online
-    else
-        jq --arg helper "$home/ready" '.slirp=$helper' "$home/config" > "$home/offline-codex"
-        codex_network "$home/offline-codex" offline
-    fi
+    codex_network "$home/config" "$network_mode"
     "$python" -I "$script" "$isolated_config" codex -euc '
         test "$(jq -r .profile /run/agent-sandbox/info)" = "$2"
         test "$(jq -r .network /run/agent-sandbox/info)" = isolated
@@ -438,7 +438,7 @@ for profile in personal public; do
     ' bash "$(readlink /proc/self/ns/net)" "$profile"
 done
 echo 'PASS  Profile selection and persistent state'
-"$python" -I "$root/scripts/agent-sandbox/verify.py" "$home" "$script" "$raw_codex"
+"$python" -I "$root/scripts/agent-sandbox/verify.py" "$home" "$script" "$raw_codex" "$settings"
 
 cd "$work/main"
 cat > flake.nix <<EOF
@@ -460,7 +460,7 @@ probe '
 '
 echo 'PASS  Untrusted Nix daemon and real build'
 if [[ ! -c /dev/net/tun ]]; then
-    echo 'INCOMPLETE  Live personal and public networking requires /dev/net/tun. Run on the host.' >&2
+    echo 'INCOMPLETE  Live networking requires /dev/net/tun. Run on the host.' >&2
     exit 2
 fi
 echo 'PASS  Sandbox acceptance suite'

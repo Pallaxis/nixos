@@ -25,7 +25,7 @@ The launcher hides the rest of the host home and the other profiles. It
 mounts Git configuration, hooks, shared skills and agent instructions
 read-only. Agents can read the Nix store and use the Nix daemon for builds.
 
-All three configured profiles use separate network namespaces. slirp4netns
+All three profiles use separate network namespaces, even when GitHub access is disabled. slirp4netns
 provides outbound access and blocks host loopback. The public Raven checkout
 has [additional graphics access](#tests-that-need-desktop-or-gpu-access).
 
@@ -65,8 +65,11 @@ commits and PR text locally.
 Any process with access to the socket can use the profile token. The proxy
 does not enforce checkout selection, fork ownership or draft-only PRs.
 Check branch protections, bypass rights and account policy before enabling
-a profile. The work and public services check the exact classic token scope
-with GitHub before exposing their sockets. The work token can access private
+a profile. Before exposing a socket, each service calls GitHub to verify that the
+token is valid and belongs to Pallaxis (account ID 20577151). Work and public
+also require the exact classic scope. Personal requires a fine-grained token.
+Check its selected repositories and permissions in GitHub settings because
+the account endpoint does not report them. The work token can access private
 repositories across organisations wherever the account and policy permit.
 The public token can write to public repositories where the account can write.
 
@@ -235,7 +238,8 @@ The suite builds the launcher from the working tree. It uses temporary
 checkouts, separate test homes, credential isolation checks and a temporary signing key.
 It leaves your normal approval settings unchanged.
 
-The same checks run in a plain shell and through the actual shell tools of
+The suite checks a plain shell with proxies disabled and uses disposable
+proxy sockets with the configured profiles through the actual shell tools of
 Codex, Copilot and OpenCode in each of the three profiles. The test launcher
 enables unrestricted CLI permissions in its temporary configuration. A local
 HTTP server supplies a scripted tool call in place of a paid model request.
@@ -250,7 +254,7 @@ daemon with a real build. No real login or GitHub write is required.
 | Result | Meaning |
 | --- | --- |
 | `PASS` (exit 0) | All required checks passed, including live networking. |
-| `INCOMPLETE` (exit 2) | This environment lacks `/dev/net/tun`. Personal and public ran offline with a simulated network startup signal. Rerun on the host. |
+| `INCOMPLETE` (exit 2) | This environment lacks `/dev/net/tun`. All profiles ran offline with a simulated network startup signal. Rerun on the host. |
 | Failure | Inspect the failed check and restore prompts if the boundary is in doubt. |
 
 Only the final suite result counts. Run the suite again after changes to
