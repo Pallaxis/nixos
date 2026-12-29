@@ -5,124 +5,174 @@
     pkgs,
     ...
   }: let
-    credentialDirs = [
-      ".gnupg"
-      ".aws"
-      ".config/sops"
-      ".config/sops-nix"
-      ".config/age"
-      ".local/share/keyrings"
-      ".password-store"
-      ".kube"
-    ];
-    systemDirs = ["/etc/sops"];
-    credentialPaths = map (dir: "${config.home.homeDirectory}/${dir}") credentialDirs ++ systemDirs;
-    # SOPS rotates the symlinks. Protect the generation directories as well.
-    secretPatterns = ["/run/secrets*" "/run/user/*/secrets*"];
-    credentialFiles = [
-      ".config/gh/hosts.yml"
-      ".git-credentials"
-      ".docker/config.json"
-      ".npmrc"
-      ".pypirc"
-      ".netrc"
-      ".config/rclone/rclone.conf"
-    ];
-    # OpenCode 2 stores credentials in its database alongside session data.
-    authPaths = {
-      codex = [".codex/auth.json"];
-      copilot = [
-        ".copilot/config.json"
-        ".copilot/providers.json"
-        ".copilot/mcp-config.json"
-        ".copilot/mcp-oauth-config"
-      ];
-      opencode = [".local/share/opencode"];
-    };
-    privatePaths = command:
-      map (path: "${config.home.homeDirectory}/${path}")
-      (credentialFiles ++ lib.concatLists (lib.attrValues (removeAttrs authPaths [command])));
-    # Codex walks all of /run for globs and cannot mask the /run/secrets symlink.
-    deniedPaths = command:
-      credentialPaths
-      ++ (if command == "codex" then ["/run/secrets.d"] else secretPatterns)
-      ++ privatePaths command;
-
-    sandbox = package: command: let
-      launcher = pkgs.writeShellScriptBin command ''
-        set -eu
-        masks=()
-        for path in ${lib.escapeShellArgs (credentialPaths ++ privatePaths command)} /run/secrets* /run/user/"$UID"/secrets*; do
-          # Cover the target of symlinks such as /run/secrets.
-          if [[ -d "$path" ]]; then
-            mask=${pkgs.emptyDirectory}
-          elif [[ -f "$path" ]]; then
-            mask=${pkgs.writeText "empty-credential" ""}
-          else
-            continue
-          fi
-          target=$(${pkgs.coreutils}/bin/realpath -e -- "$path")
-          masks+=(--ro-bind "$mask" "$target")
-        done
-
-        # Store files appear owned by nobody in a user namespace. OpenSSH
-        # requires the user config and included files to belong to root or us.
-        sshInclude=/run/current-system/systemd/lib/systemd/ssh_config.d/20-systemd-ssh-proxy.conf
-        if [[ -f "$sshInclude" ]]; then
-          includePath=$(${pkgs.coreutils}/bin/realpath -e -- "$sshInclude")
-          exec {includeFd}<"$includePath"
-          masks+=(--perms 0444 --ro-bind-data "$includeFd" "$includePath")
-        fi
-
-        # Rebuild a read-only SSH directory inside the mount namespace.
-        sshDir=${lib.escapeShellArg config.home.homeDirectory}/.ssh
-        if [[ -L "$sshDir" ]]; then
-          echo "Refusing to sandbox a symlinked SSH directory" >&2
-          exit 1
-        fi
-        if [[ -d "$sshDir" ]]; then
-          masks+=(--perms 0700 --tmpfs "$sshDir")
-          for file in "$sshDir"/{config,known_hosts,authorized_keys,*.pub}; do
-            [[ -f "$file" ]] || continue
-            source=$(${pkgs.coreutils}/bin/realpath -e -- "$file")
-            # Home Manager links its generated SSH config into the Nix store.
-            [[ "$source" == "$file" || "$source" == /nix/store/* ]] || continue
-            if [[ "$file" == "$sshDir/config" ]]; then
-              exec {configFd}<"$source"
-              masks+=(--perms 0600 --file "$configFd" "$file")
-            else
-              masks+=(--ro-bind "$source" "$file")
-            fi
-          done
-          masks+=(--remount-ro "$sshDir")
-        fi
-
-        exec ${pkgs.bubblewrap}/bin/bwrap \
-          --bind / / --dev-bind /dev /dev \
-          "''${masks[@]}" -- ${lib.getExe' package command} "$@"
-      '';
-    in
-      pkgs.symlinkJoin {
-        name = "${package.pname}-sandboxed-${package.version}";
-        paths = [launcher package];
-        inherit (package) meta passthru version;
+    inherit (config.home) homeDirectory username;
+    # Bubblewrap enforces the boundary. Set false to restore CLI approvals.
+    promptFree = true;
+    profiles = ["personal" "work" "public"];
+    proxyProfiles = profiles;
+    clientPath = "/etc/profiles/per-user/${username}/bin:/run/current-system/sw/bin";
+    proxyService = profile:
+      pkgs.writeText "github-proxy-${profile}.json" (builtins.toJSON {
+        inherit profile;
+        launcher = ./sandbox.py;
+        addon = ./github_proxy.py;
+        dns = pkgs.writeText "resolv.conf" "nameserver 10.0.2.3\n";
+        bwrap = lib.getExe pkgs.bubblewrap;
+        shell = pkgs.runtimeShell;
+        slirp = lib.getExe pkgs.slirp4netns;
+        mitmdump = lib.getExe' pkgs.mitmproxy "mitmdump";
+        path = lib.makeBinPath [pkgs.socat pkgs.coreutils];
+      });
+    proxyUnit = profile: {
+      Unit = {
+        Description = "Sandbox GitHub proxy for ${profile}";
+        After = ["sops-nix.service"];
+        Wants = ["sops-nix.service"];
       };
+      Service = {
+        ExecStart = "${pkgs.python3}/bin/python3 -I ${./proxy_service.py} ${proxyService profile} %t/github-proxy-${profile} ${config.sops.secrets."github-proxy-${profile}".path}";
+        RuntimeDirectory = "github-proxy-${profile}";
+        RuntimeDirectoryMode = "0700";
+        UMask = "0077";
+        LimitCORE = 0;
+        TasksMax = 128;
+        MemoryMax = "1G";
+        Restart = "always";
+        RestartSec = 5;
+        StandardOutput = "null";
+        StandardError = "null";
+      };
+      Install.WantedBy = ["default.target"];
+    };
+    proxyGh = pkgs.writeShellScriptBin "gh" ''
+      # Copilot probes gh for provider credentials. The placeholder cannot log it in.
+      if [[ ''${1-} == auth && ''${2-} == token ]]; then exit 1; fi
+      export GH_TOKEN=dummy GH_NO_UPDATE_NOTIFIER=1
+      export HTTPS_PROXY=http://127.0.0.1:18080 SSL_CERT_FILE=/run/agent-sandbox/proxy.pem
+      exec ${lib.getExe pkgs.gh} "$@"
+    '';
+    codex = lib.getExe' pkgs.codex "codex";
+    # Codex otherwise isolates shell commands from Bubblewrap's network a second time.
+    codexWorkspace = pkgs.writeShellScript "codex-workspace" ''
+      exec ${codex} \
+        -c 'default_permissions="agent"' \
+        -c 'permissions.agent.extends=":workspace"' \
+        -c 'permissions.agent.network.enabled=true' "$@"
+    '';
+    sandboxCodex = pkgs.writeShellScript "sandbox-codex" ''
+      exec ${pkgs.python3}/bin/python3 -I ${./codex_auth.py} \
+        ${
+        if promptFree
+        then codex
+        else codexWorkspace
+      } -c 'cli_auth_credentials_store="file"' "$@"
+    '';
+    extraMounts = {};
+    loadSigningKey = pkgs.writeShellScript "load-agent-signing-key" ''
+      export SSH_AUTH_SOCK="$1" SSH_ASKPASS_REQUIRE=never
+      [[ -f "$2" ]] || exit 0
+      # ssh-agent runs in the foreground and may still be opening its socket.
+      for attempt in {1..50}; do
+        if [[ ! -S "$1" ]]; then
+          ${pkgs.coreutils}/bin/sleep 0.1
+          continue
+        fi
+        if ${pkgs.openssh}/bin/ssh-add -q -k "$2" </dev/null; then
+          exec ${pkgs.openssh}/bin/ssh-add -T "$2.pub"
+        else
+          status=$?
+          # Only retry connection failures. A locked key needs manual loading.
+          [[ $status == 2 ]] || exit "$status"
+        fi
+        ${pkgs.coreutils}/bin/sleep 0.1
+      done
+      exit 2
+    '';
+    gitConfig = pkgs.writeText "agent-gitconfig" ''
+      [user]
+        name = ${config.programs.git.settings.user.name}
+        email = ${config.programs.git.settings.user.email}
+        signingKey = /run/agent-sandbox/signing.pub
+      [gpg]
+        format = ssh
+      [commit]
+        gpgSign = true
+    '';
+    settings = pkgs.writeText "agent-sandbox.json" (builtins.toJSON {
+      inherit homeDirectory username profiles extraMounts promptFree gitConfig;
+      state = "${config.xdg.stateHome}/agent-sandbox";
+      ravenCheckout = "public/raven";
+      vulkaninfo = "${pkgs.vulkan-tools}/bin/vulkaninfo";
+      inherit proxyProfiles;
+      proxyStart = pkgs.writeShellScript "github-relay" (builtins.readFile ./proxy_client.sh);
+      proxyPath = "${lib.makeBinPath [proxyGh pkgs.git pkgs.socat pkgs.coreutils]}:${clientPath}";
+      signingSocket = "%r/agent-signing/socket";
+      tmux = lib.getExe pkgs.tmux;
+      bwrap = lib.getExe pkgs.bubblewrap;
+      slirp = lib.getExe pkgs.slirp4netns;
+      git = lib.getExe pkgs.git;
+      shell = "${pkgs.bashInteractive}/bin/bash";
+      path = "${lib.makeBinPath [pkgs.git pkgs.gh]}:${clientPath}";
+      nixpkgs = inputs.nixpkgs.outPath;
+      instructions = ./sandbox.md;
+      opencodeConfig = pkgs.writeText "opencode.json" (builtins.toJSON {
+        agents = {
+          build.model = "openai/gpt-6.2-sol#medium";
+          plan.model = "openai/gpt-6.2-astra#medium";
+        };
+        plugin = ["@dietrichgebert/ponytail"];
+      });
+      commands = {
+        codex = sandboxCodex;
+        copilot = lib.getExe' pkgs.github-copilot-cli "copilot";
+        opencode = lib.getExe' pkgs.opencode "opencode";
+      };
+    });
+    launcher = command:
+      pkgs.writeShellScriptBin command ''
+        exec ${pkgs.python3}/bin/python3 -I ${./sandbox.py} ${settings} ${command} "$@"
+      '';
   in {
     imports = with inputs.self.modules.homeManager; [
-      opencode
       agent-skills
-      codex
-      copilot
       herdr
     ];
 
-    _module.args = {
-      agentCredentialDirs = credentialDirs ++ systemDirs ++ secretPatterns ++ privatePaths "opencode";
-      agentDeniedPaths = deniedPaths;
-    };
-    programs.codex.package = sandbox pkgs.codex "codex";
-    programs.opencode.package = sandbox pkgs.opencode "opencode";
-    programs.github-copilot-cli.package = sandbox pkgs.github-copilot-cli "copilot";
-    home.packages = [pkgs.slirp4netns];
+    sops.secrets =
+      lib.genAttrs (map (profile: "github-proxy-${profile}") proxyProfiles)
+      (_: {mode = "0400";});
+    home.packages = [
+      (launcher "codex")
+      # Keep the old host permissions profile out of stock Codex.
+      (pkgs.writeShellScriptBin "codex-default" ''
+        set -eu
+        export CODEX_HOME="$HOME/.codex-default"
+        ${pkgs.coreutils}/bin/mkdir -p -m 0700 "$CODEX_HOME"
+        exec ${codex} "$@"
+      '')
+      (launcher "copilot")
+      (launcher "opencode")
+      pkgs.bubblewrap
+      pkgs.slirp4netns
+    ];
+    systemd.user.tmpfiles.rules =
+      map (profile: "d %h/projects/${profile} 0700 - - -") profiles;
+    systemd.user.services =
+      (lib.listToAttrs (map (profile:
+        lib.nameValuePair "github-proxy-${profile}" (proxyUnit profile))
+      proxyProfiles))
+      // {
+        agent-signing = {
+          Unit.Description = "Dedicated Git signing agent for sandboxed CLIs";
+          Service = {
+            ExecStart = "${pkgs.openssh}/bin/ssh-agent -D -a %t/agent-signing/socket";
+            # Keep the agent available for manual loading if the key needs a passphrase.
+            ExecStartPost = "-${loadSigningKey} %t/agent-signing/socket %h/.ssh/agent-signing";
+            RuntimeDirectory = "agent-signing";
+            Restart = "on-failure";
+          };
+          Install.WantedBy = ["default.target"];
+        };
+      };
   };
 }
