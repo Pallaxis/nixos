@@ -1,29 +1,32 @@
 # Agent sandbox
 
-Run `codex-default` from a host terminal to use Codex's built-in sandbox
-anywhere, including outside Git checkouts. It uses `~/.codex-default` for
-configuration, login and history. Sign in once with `codex-default login`.
-It inherits the host environment and has no Bubblewrap profile restrictions.
+Run `codex`, `copilot` or `opencode` from inside a Git checkout. The
+Home Manager launcher starts Bubblewrap in the current directory. The
+checkout's physical path selects the profile. Launching from a profile
+root or outside these directories fails.
 
-Run `codex`, `copilot` or `opencode` from inside a Git checkout. The launcher
-preserves the working directory and gives the CLI write access to that checkout.
-The physical checkout path selects one of three profiles. Launching from a
-profile root or outside these directories fails. Each CLI keeps its own configuration
-and history under `~/.local/state/agent-sandbox/<profile>/<cli>`. Public
-sessions use a separate subdirectory for each physical checkout path.
-Sandboxed Codex shares one ChatGPT login across all profiles and checkouts.
+## What each profile can access
 
-| Checkout | Network |
-| --- | --- |
-| `~/projects/personal/<repo>` | Isolated, outbound via slirp4netns |
-| `~/projects/work/<repo>` | Isolated, outbound via slirp4netns |
-| `~/projects/public/<repo>` | Isolated, outbound via slirp4netns |
+| Checkout | Git checkouts the agent can read and edit | GitHub token |
+| --- | --- | --- |
+| `~/projects/personal/<repo>` | Personal checkouts, including siblings | Fine-grained, selected repositories |
+| `~/projects/work/<repo>` | Work checkouts, including siblings | Classic, `repo` |
+| `~/projects/public/<repo>` | Selected checkout only | Classic, `public_repo` |
 
-In **personal** and **work**, the agent can read and edit other Git checkouts under
-the same profile, including ignored files and uncommitted changes. For example,
-an agent in `~/projects/personal/agents` can edit `~/projects/personal/nixos`.
-**Public** keeps sibling checkouts hidden.
-All three profiles hide the other two profiles. The public Raven checkout
+**Local file access and GitHub permissions are separate.** A public session
+can see only one checkout, but its token can write to other public repositories
+where the account has write access. Visible checkouts include ignored files
+and uncommitted changes. Keep secrets outside them.
+
+Each CLI gets a private home with configuration, cache and history under
+`~/.local/state/agent-sandbox/<profile>/<cli>`. Public sessions also separate
+state by checkout. Sandboxed Codex shares one ChatGPT login across profiles.
+The launcher hides the rest of the host home and the other profiles. It
+mounts Git configuration, hooks, shared skills and agent instructions
+read-only. Agents can read the Nix store and use the Nix daemon for builds.
+
+All three configured profiles use separate network namespaces. slirp4netns
+provides outbound access and blocks host loopback. The public Raven checkout
 has [additional graphics access](#tests-that-need-desktop-or-gpu-access).
 
 The launcher discovers checkouts at startup, including those under grouping
@@ -34,7 +37,23 @@ to see the list. Restart the CLI to pick up new repositories.
 
 ## GitHub access
 
-Each profile uses its own proxy. Work no longer shares host loopback.
+Git and `gh` send placeholder credentials to a local relay. The relay
+connects through a Unix socket to the profile's mitmproxy service. SOPS
+decrypts the token on the host. The service checks the GitHub destination,
+TLS connection and request route before replacing the placeholder. The
+sandbox receives the socket and public CA certificate. The token and CA
+private key stay on the host.
+
+Git signs commits separately. All profiles share a dedicated host
+`ssh-agent` through `SSH_AUTH_SOCK`. The sandbox receives the public signing
+key and can request signatures. It has no access to the private key file
+or the user's normal SSH agent. See [Commit signing](#commit-signing).
+
+The launcher mounts `modules/agents [n]/sandbox.md` as each CLI's instruction
+file. It tells agents to create PRs only on request, verify draft status,
+and leave marking ready, enabling auto-merge and merging to the user.
+These are instructions. The proxy permits GraphQL mutations.
+
 Organisation IP allowlists still apply. Verify that the host uses an
 approved network or VPN before testing access to restricted repositories.
 Check `jq '{profile, githubProxy}' /run/agent-sandbox/info`. A false value
@@ -43,10 +62,8 @@ commits and PR text locally.
 
 ### Profile proxies
 
-A profile proxy can authenticate requests for **any repository allowed by
-its token**. Any process in that profile can use it. The proxy checks the
-GitHub destination and request route. It cannot enforce the selected
-checkout, fork ownership or draft-only policy. GraphQL includes mutations.
+Any process with access to the socket can use the profile token. The proxy
+does not enforce checkout selection, fork ownership or draft-only PRs.
 Check branch protections, bypass rights and account policy before enabling
 a profile. The work and public services check the exact classic token scope
 with GitHub before exposing their sockets. The work token can access private
@@ -67,7 +84,6 @@ The public token can write to public repositories where the account can write.
 4. To disable authentication, remove the profile from `proxyProfiles`,
    rebuild and relaunch. This does not revoke a token on GitHub.
 
-The client mounts a Unix socket and the proxy's public certificate.
 Only Git's GitHub configuration and the gh launcher select the relay.
 Other programs retain their normal TLS settings. The gh launcher suppresses
 `gh auth token` so Copilot cannot mistake a placeholder for a provider login.
@@ -87,6 +103,11 @@ gh pr create --repo mirkobrombin/raven --head Pallaxis:topic --draft
 ```
 
 ## First use
+
+Run `codex-default` from a host terminal to use Codex's built-in sandbox
+anywhere, including outside Git checkouts. It uses `~/.codex-default` for
+configuration, login and history. Sign in once with `codex-default login`.
+It inherits the host environment and has no Bubblewrap profile restrictions.
 
 Keep checkouts under `~/projects/personal`, `~/projects/work`, or
 `~/projects/public`. To edit the agents repo, use a separate clone under
@@ -133,8 +154,7 @@ The launcher supplies no repository credentials for that fallback.
 ### Commit signing
 
 Check `jq .signingMissing /run/agent-sandbox/info`. The launcher mounts
-both signing files only when the host has the agent socket and the public
-key. An empty list does not guarantee that the key is loaded.
+the signing socket and public key only when both exist on the host. An empty list does not guarantee that the key is loaded.
 
 Create a dedicated key once on the host. Register only the
 public key on GitHub as a **signing key**. Keep your existing login key separate.

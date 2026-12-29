@@ -9,8 +9,13 @@ Check githubProxy in /run/agent-sandbox/info.
 If publishing is unavailable, keep signed commits and PR text locally.
 Use git fetch, pull and push with HTTPS .git remotes. For public contributions,
 push to the user's fork and target the upstream repository in the PR.
-Create PRs only when requested, with gh pr create --draft. Never mark ready
-or merge.
+
+Create a pull request only when the user asks. Use the pr-description skill
+for the title and body. Always use gh pr create --draft. Verify the draft
+with gh pr view <number> --json isDraft,url and return the URL to the user.
+If verification fails, stop and report it. Never create a non-draft PR,
+mark a PR ready for review, enable auto-merge or merge a PR. Leave those
+actions to the user, even when asked to finish or publish a change.
 
 Run tests inside the sandbox. For public/raven, check wayland and gpu in
 /run/agent-sandbox/info. When both are true, run graphics tests here using

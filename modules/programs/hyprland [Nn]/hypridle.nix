@@ -1,5 +1,5 @@
 {
-  flake.modules.homeManager.hyprland = {
+  flake.modules.homeManager.hyprland = {osConfig, ...}: {
     services.hypridle = {
       enable = true;
       settings = {
@@ -11,10 +11,9 @@
         };
 
         listener = [
-          # After 5 mins
           # Locks session
           {
-            timeout = 300;
+            timeout = if osConfig.networking.hostName == "thinkpad" then 300 else 1800;
             on-timeout = "loginctl lock-session";
           }
 
