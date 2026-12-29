@@ -36,7 +36,13 @@ flowchart TD
 
 To trace an editor setting, start with the host's user module. It imports Henry's account, which loads the Home Manager aspect named `henry`. The Neovim file defines settings on that same aspect, so they reach every host that imports the account. [Host user module](modules/hosts/zombie%20%5BN%5D/users/henry.nix) · [Shared account](modules/users/henry%20%5BNn%5D/configuration.nix) · [Neovim settings](modules/users/henry%20%5BNn%5D/neovim/neovim.nix)
 
-[Agent sandbox setup and GitHub PATs](docs/agent-sandbox.md)
+## Agent sandbox
+
+Codex, Copilot and OpenCode run in Bubblewrap. The checkout path selects
+which files the agent can edit and which GitHub token its proxy can use.
+See [profile permissions](docs/agent-sandbox.md#what-each-profile-can-access),
+[GitHub authentication](docs/agent-sandbox.md#github-access) and
+[SSH commit signing](docs/agent-sandbox.md#commit-signing).
 
 ## Where to edit
 
