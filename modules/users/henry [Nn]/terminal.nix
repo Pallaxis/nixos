@@ -1,5 +1,10 @@
 {
-  flake.modules.homeManager.henry = {pkgs, ...}: {
+  flake.modules.homeManager.henry = {
+    config,
+    lib,
+    pkgs,
+    ...
+  }: {
     programs.foot = {
       enable = true;
       settings = {
@@ -33,6 +38,15 @@
     };
 
     programs.yazi.enable = true;
+
+    xdg.desktopEntries.yazi-foot = {
+      name = "Yazi in Foot";
+      exec = "${lib.getExe config.programs.foot.package} ${lib.getExe config.programs.yazi.package} %f";
+      mimeType = ["inode/directory"];
+      noDisplay = true;
+      terminal = false;
+    };
+    xdg.mimeApps.defaultApplications."inode/directory" = "yazi-foot.desktop";
 
     programs.eza.enable = true;
 
