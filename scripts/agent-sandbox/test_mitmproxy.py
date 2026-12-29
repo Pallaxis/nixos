@@ -65,7 +65,10 @@ def serve(profile):
                 if query == "expired":
                     self.send_error(401)
                     return
-                response = {"login": profile}
+                if expired:
+                    self.send_error(401)
+                    return
+                response = {"login": profile, "id": account}
                 if path == "/graphql":
                     query = json.loads(body)["query"]
                     repo = {"id": "R_test", "name": "test", "nameWithOwner": "owner/test",
@@ -85,8 +88,8 @@ def serve(profile):
                             "url": "https://github.com/owner/test/pull/1", "number": 1}}
                     response = {"data": data}
                 self.send_response(200)
-                if profile in ("public", "work"):
-                    self.send_header("X-OAuth-Scopes", scopes)
+                if granted:
+                    self.send_header("X-OAuth-Scopes", granted)
                 self.send_header("Content-Type", "application/json")
                 self.end_headers()
                 self.wfile.write(json.dumps(response).encode())
@@ -120,14 +123,17 @@ def serve(profile):
                "--set", "ssl_verify_upstream_trusted_ca=/tmp/cert", "-s", "/addon.py"]
     env = dict(os.environ, PROXY_PROFILE=profile)
     origin.timeout = .2
-    if profile in ("public", "work"):
-        scopes = "public_repo, workflow" if profile == "public" else "public_repo"
+    scopes = {"public": "public_repo", "work": "repo"}.get(profile)
+    invalid = [(True, 20577151, scopes), (False, 1, scopes)]
+    if scopes:
+        invalid.append((False, 20577151, scopes + ", workflow"))
+    for expired, account, granted in invalid:
         with subprocess.Popen(command, env=env) as rejected:
             while rejected.poll() is None:
                 origin.handle_request()
                 assert not Path("/share/socket").exists()
             assert rejected.returncode != 0
-        scopes = "public_repo" if profile == "public" else "repo"
+    expired, account, granted = False, 20577151, scopes
     # A redirect must fail before a connection reaches the second origin.
     with socket.create_server(("127.0.0.2", 443)) as redirect_target:
         proxy = subprocess.Popen(command, env=env)
@@ -272,7 +278,11 @@ def service_startup(root):
     settings.write_text(json.dumps(dict(config, addon=str(broken))))
     assert subprocess.run(command, timeout=10, capture_output=True).returncode
     assert not (share / "socket").exists()
-    settings.write_text(json.dumps(config))
+    # Exercise supervisor readiness offline. The TLS fixture above tests real validation.
+    ready = root / "ready.py"
+    ready.write_text((module / "github_proxy.py").read_text() +
+                     "\ndef validate_token(token): return True\n")
+    settings.write_text(json.dumps(dict(config, addon=str(ready))))
     with subprocess.Popen(command) as process:
         try:
             wait_for((share / "socket").is_socket, process)

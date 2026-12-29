@@ -2,6 +2,7 @@
 import asyncio
 import base64
 from http.client import HTTPSConnection
+import json
 import os
 from pathlib import Path
 import re
@@ -23,10 +24,11 @@ ROUTES = {
 
 def validate_token(token):
     profile = os.environ["PROXY_PROFILE"]
-    if profile == "personal":
-        return bool(re.fullmatch(r"github_pat_[a-zA-Z0-9_]{20,255}", token))
     scope = {"public": "public_repo", "work": "repo"}.get(profile)
-    if not scope or not re.fullmatch(r"ghp_[A-Za-z0-9]{36}", token):
+    if profile == "personal":
+        if not re.fullmatch(r"github_pat_[a-zA-Z0-9_]{20,255}", token):
+            return False
+    elif not scope or not re.fullmatch(r"ghp_[A-Za-z0-9]{36}", token):
         return False
     # Check GitHub's granted scopes before publishing the socket. Do not follow redirects.
     api = HTTPSConnection(API, timeout=10, context=ssl.create_default_context(cafile="/ca.pem"))
@@ -34,7 +36,10 @@ def validate_token(token):
         api.request("GET", "/user", headers={"User-Agent": "agent-sandbox",
                                               "Authorization": "Bearer " + token})
         response = api.getresponse()
-        return response.status == 200 and response.getheader("X-OAuth-Scopes") == scope
+        # Fine-grained PATs omit classic scopes. GitHub does not list their grants here.
+        return (response.status == 200
+                and response.getheader("X-OAuth-Scopes") == scope
+                and json.load(response)["id"] == 20577151)  # Pallaxis
     finally:
         api.close()
 
