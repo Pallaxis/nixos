@@ -24,3 +24,7 @@ desktop or GPU access is unavailable, give the user the host command
 to review and run. If a read-only test log directory is mounted, note the
 existing runs first. Wait up to five minutes for new results, then report
 the outcome or timeout.
+
+When asked to open a web link in the host browser, run `open-url URL`.
+Direct GitHub pull request links open automatically. Other HTTP(S) links
+require desktop confirmation. Do not retry a denied request.

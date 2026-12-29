@@ -98,21 +98,26 @@
       [commit]
         gpgSign = true
     '';
+    openUrl = pkgs.writeShellScriptBin "open-url" ''
+      exec ${pkgs.python3}/bin/python3 -I ${./sandbox.py} open-url "$@"
+    '';
     settings = pkgs.writeText "agent-sandbox.json" (builtins.toJSON {
       inherit homeDirectory username profiles extraMounts promptFree gitConfig;
       state = "${config.xdg.stateHome}/agent-sandbox";
+      notifySend = lib.getExe' pkgs.libnotify "notify-send";
+      xdgOpen = lib.getExe' pkgs.xdg-utils "xdg-open";
       ravenCheckout = "public/raven";
       vulkaninfo = "${pkgs.vulkan-tools}/bin/vulkaninfo";
       inherit proxyProfiles;
       proxyStart = pkgs.writeShellScript "github-relay" (builtins.readFile ./proxy_client.sh);
-      proxyPath = "${lib.makeBinPath [proxyGh pkgs.git pkgs.socat pkgs.coreutils]}:${clientPath}";
+      proxyPath = "${lib.makeBinPath [openUrl proxyGh pkgs.git pkgs.socat pkgs.coreutils]}:${clientPath}";
       signingSocket = "%r/agent-signing/socket";
       tmux = lib.getExe pkgs.tmux;
       bwrap = lib.getExe pkgs.bubblewrap;
       slirp = lib.getExe pkgs.slirp4netns;
       git = lib.getExe pkgs.git;
       shell = "${pkgs.bashInteractive}/bin/bash";
-      path = "${lib.makeBinPath [pkgs.git pkgs.gh]}:${clientPath}";
+      path = "${lib.makeBinPath [openUrl pkgs.git pkgs.gh]}:${clientPath}";
       nixpkgs = inputs.nixpkgs.outPath;
       instructions = ./sandbox.md;
       opencodeConfig = pkgs.writeText "opencode.json" (builtins.toJSON {

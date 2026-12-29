@@ -2,6 +2,7 @@
 
 from contextlib import ExitStack
 import hashlib
+import html
 import json
 import os
 from pathlib import Path
@@ -12,6 +13,9 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
+import time
+from urllib.parse import urlsplit
 
 RUN = Path("/run/agent-sandbox")
 HOME = Path("/home/agent")
@@ -137,10 +141,73 @@ def protected_paths(cfg, root, directory, common):
     return protected
 
 
-def run_sandbox(cfg, args, env, fds, isolated):
+PR_LINK = re.compile(r"https://github\.com/[A-Za-z0-9-]+/(?!\.{1,2}/)[A-Za-z0-9_.-]+/pull/[1-9][0-9]*/?")
+URL_SOCKET = RUN / "open-url.sock"
+
+
+def open_url(cfg, source, url):
+    if not re.fullmatch(r"[!-~]{1,4096}", url) or "\\" in url:
+        return False
+    parsed = urlsplit(url)
+    if (parsed.scheme not in ("http", "https") or not parsed.hostname
+            or parsed.username is not None or parsed.port == 0
+            or not re.fullmatch(r"[a-z0-9_.:-]+", parsed.hostname)):
+        return False
+    if not PR_LINK.fullmatch(url):
+        result = subprocess.run([
+            cfg["notifySend"], "--transient", "--expire-time=30000",
+            "--action=default=Open", "--action=deny=Deny", "--",
+            f"{html.escape(source)} — Open {parsed.hostname}?",
+            "Middle-click to open. Dismiss to deny.\n" + html.escape(url),
+        ], stdout=subprocess.PIPE, timeout=32)
+        if result.returncode or result.stdout.strip() != b"default":
+            return False
+    return subprocess.run(
+        [cfg["xdgOpen"], url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10
+    ).returncode == 0
+
+
+def serve_urls(listener, cfg, source):
+    while True:
+        try:
+            client, _ = listener.accept()
+        except OSError:
+            return
+        with client:
+            try:
+                client.settimeout(2)
+                url = client.recv(4097).decode("ascii")
+                client.sendall(b"ok" if open_url(cfg, source, url) else b"denied")
+            except (OSError, ValueError, subprocess.TimeoutExpired):
+                pass
+        time.sleep(1)
+
+
+def request_url(argv):
+    if len(argv) != 1:
+        sys.exit("Usage: open-url URL")
+    with socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET) as client:
+        client.settimeout(45)
+        client.connect(str(URL_SOCKET))
+        client.sendall(argv[0].encode())
+        if client.recv(16) != b"ok":
+            sys.exit("Link denied or browser unavailable.")
+
+
+def run_sandbox(cfg, args, env, fds, isolated, source=None):
     # Hold the child until slirp reports a configured tap. Closing the exit
     # pipe tears down slirp even when the supervisor dies.
     with ExitStack() as stack:
+        if source is not None:
+            # A private socket per launch fixes the source label on the host.
+            directory = stack.enter_context(tempfile.TemporaryDirectory(dir=env["XDG_RUNTIME_DIR"]))
+            path = str(Path(directory) / "url")
+            listener = stack.enter_context(socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET))
+            listener.bind(path)
+            listener.listen(1)
+            args[1:1] = ["--ro-bind", path, URL_SOCKET]
+            threading.Thread(target=serve_urls, args=(listener, cfg, source), daemon=True).start()
+
         def pipe():
             reader, writer = os.pipe()
             return (stack.enter_context(os.fdopen(reader, "rb", buffering=0)),
@@ -288,6 +355,7 @@ def launch(cfg, tool, argv):
     env = {
         "HOME": str(HOME), "USER": cfg["username"], "LOGNAME": cfg["username"],
         "PATH": cfg["path"], "SHELL": cfg["shell"], "LANG": "C.UTF-8",
+        "BROWSER": "open-url",
         "TERM": os.environ.get("TERM", "xterm-256color"), "XDG_RUNTIME_DIR": str(runtime),
         "GIT_CONFIG_GLOBAL": "/dev/null", "GH_CONFIG_DIR": "/tmp/gh",
         "NIX_REMOTE": "daemon", "NIX_PATH": "nixpkgs=" + cfg["nixpkgs"],
@@ -429,9 +497,10 @@ def launch(cfg, tool, argv):
     args += [cfg["commands"][tool], *argv]
     fds = [file.fileno() for file in files]
     # Label only this pane from the host. The sandbox never gets the tmux socket.
+    source = f"{tool} ({ascii(str(project))[1:-1]})"
     pane = os.environ.get("TMUX_PANE")
     if not (pane and os.environ.get("TMUX") and sys.stdin.isatty()):
-        return run_sandbox(cfg, args, env, fds, isolated)
+        return run_sandbox(cfg, args, env, fds, isolated, source)
 
     def label(*options):
         try:
@@ -443,7 +512,7 @@ def launch(cfg, tool, argv):
     name = profile if tool == "codex" else "".join(c if c.isprintable() else "?" for c in root.name)
     label("@agent_label", f"{name} - {tool}")
     try:
-        return run_sandbox(cfg, args, env, fds, isolated)
+        return run_sandbox(cfg, args, env, fds, isolated, source)
     finally:
         label("-u", "@agent_label")
 
@@ -451,6 +520,8 @@ def launch(cfg, tool, argv):
 if __name__ == "__main__":
     os.umask(0o077)
     try:
+        if sys.argv[1] == "open-url":
+            sys.exit(request_url(sys.argv[2:]))
         sys.exit(launch(json.loads(Path(sys.argv[1]).read_text()), sys.argv[2], sys.argv[3:]))
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         sys.exit(f"agent-sandbox: {error}")
