@@ -49,7 +49,51 @@ import sys
 import tempfile
 from unittest.mock import patch
 
-raven_access = runpy.run_path(sys.argv[1])["raven_access"]
+launcher = runpy.run_path(sys.argv[1])
+raven_access = launcher["raven_access"]
+
+
+def check_proxy_launch():
+    # The proxy starts without a desktop runtime directory or browser access.
+    args = ["bwrap", "--", "mitmdump"]
+    with patch("subprocess.Popen", side_effect=FileNotFoundError("bwrap")) as start:
+        try:
+            launcher["run_sandbox"]({"shell": "/bin/sh"}, args, {}, [], True)
+        except FileNotFoundError:
+            pass
+        start.assert_called_once()
+        assert launcher["URL_SOCKET"] not in start.call_args.args[0]
+
+
+check_proxy_launch()
+print("PASS  Proxy launch without browser access")
+
+
+def check_links():
+    cfg = {"notifySend": "notify-send", "xdgOpen": "xdg-open"}
+    pr = "https://github.com/example/repo/pull/42"
+    with patch("subprocess.run") as run:
+        run.return_value.returncode = 0
+        run.return_value.stdout = b"deny"
+        def request(url):
+            run.reset_mock()
+            return launcher["open_url"](cfg, "codex", url)
+
+        assert request(pr)
+        assert run.call_count == 1 and run.call_args.args[0] == ["xdg-open", pr]
+        assert run.call_args.kwargs["stdout"] == subprocess.DEVNULL
+        assert run.call_args.kwargs["stderr"] == subprocess.DEVNULL
+        for url in ("file:///etc/passwd", "https://github.com@evil.test/", pr + "\n"):
+            assert not request(url) and not run.called
+        for url in (pr + "?x=1", pr.replace("github.com", "github.com.example"), pr + "/files"):
+            assert not request(url) and run.call_count == 1
+            assert run.call_args.args[0][0] == "notify-send"
+        run.return_value.stdout = b"default\n"
+        assert request("https://example.org") and run.call_count == 2
+
+
+check_links()
+print("PASS  Browser link approval policy")
 
 
 def check(home, cfg):
@@ -181,6 +225,7 @@ GIT_WORK_TREE=/ GH_TOKEN=wrong HOST_MARKER=hidden probe '
     test ! -e ../../sibling && test ! -e ../../../../hidden || exit 1
     test ! -e /run/user/$UID/bus && test ! -e /dev/dri || exit 1
     test "$SSH_AUTH_SOCK" = /run/agent-sandbox/signing
+    test "$BROWSER" = open-url && command -v "$BROWSER" >/dev/null || exit 1
     if gh auth token >/dev/null 2>&1; then exit 1; fi
     test "$(jq -r .network /run/agent-sandbox/info)" = host
     test -d /run/agent-sandbox/test-logs
